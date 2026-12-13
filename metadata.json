@@ -1,0 +1,8 @@
+{
+  "name": "RDM Automation Hub",
+  "description": "Pusat otomatisasi input nilai RDM, generator template Excel, dan simulator bobot penilaian untuk MTsN 1 Kota Kediri.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

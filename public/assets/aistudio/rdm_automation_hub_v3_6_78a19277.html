@@ -1,0 +1,2900 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RDM Automation Hub v3.6 — MTsN 1 Kota Kediri</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (XLSX) CDN -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+    <!-- Google Font: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal Paste dari Excel / Google Sheets -->
+    <div id="paste-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl overflow-hidden">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                    <h3 class="font-bold text-base">Paste Data Nilai dari Excel / Google Sheets</h3>
+                </div>
+                <button onclick="closePasteModal()" class="text-slate-400 hover:text-white rounded-lg p-1 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 text-xs text-indigo-900 space-y-1">
+                    <p class="font-semibold">Urutan kolom yang didukung (dipisah Tab saat copy dari Excel/Sheets):</p>
+                    <p class="font-mono bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100 text-indigo-700 overflow-x-auto">
+                        Dropdown_Ke &nbsp;|&nbsp; Nama_Kelas &nbsp;|&nbsp; No_Urut &nbsp;|&nbsp; NISN &nbsp;|&nbsp; Nama_Siswa &nbsp;|&nbsp; TP_1 &nbsp;|&nbsp; TP_2 &nbsp;|&nbsp; TP_3 &nbsp;|&nbsp; TP_4 &nbsp;|&nbsp; SAS
+                    </p>
+                    <p class="text-indigo-700">Tip: Jika Anda hanya copy 8 kolom (tanpa Dropdown_Ke & Nama_Kelas), atur default kelas di bawah lalu tempel datanya.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Default Dropdown_Ke (jika tidak ikut di-copy)</label>
+                        <input id="paste-default-dd" type="number" min="1" value="1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Default Nama_Kelas (jika tidak ikut di-copy)</label>
+                        <input id="paste-default-kelas" type="text" value="VII.A" placeholder="Contoh: VII.A" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mode Impor</label>
+                        <select id="paste-mode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="append">Tambahkan ke tabel</option>
+                            <option value="replace">Ganti seluruh baris tabel</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tempel (Ctrl+V) sel dari Excel di sini:</label>
+                    <textarea id="paste-textarea" rows="7" placeholder="1&#9;VII.A&#9;1&#9;0123456789&#9;Ahmad Fauzi&#9;85&#9;88&#9;90&#9;86&#9;89&#10;1&#9;VII.A&#9;2&#9;0123456790&#9;Aisyah Putri&#9;90&#9;92&#9;88&#9;91&#9;94" class="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50"></textarea>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-2">
+                    <button onclick="closePasteModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-100 transition">Batal</button>
+                    <button onclick="processPastedData()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                        Proses ke Tabel Nilai_Siswa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Quick Pick Kelas untuk Setting_TPLM / Setting_SAS -->
+    <div id="kelas-picker-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+                <h3 class="font-bold text-sm">Pilih Cepat Kelas (VII.A–VII.L & VIII.A–VIII.L)</h3>
+                <button onclick="closeKelasPicker()" class="text-slate-400 hover:text-white rounded-lg p-1">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="togglePickerGroup('7')" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold hover:bg-indigo-100">Pilih/Batal VII.A–VII.L</button>
+                    <button onclick="togglePickerGroup('8')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold hover:bg-emerald-100">Pilih/Batal VIII.A–VIII.L</button>
+                    <button onclick="clearPickerSelection()" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200">Reset</button>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 mb-1.5">Kelas VII</p>
+                    <div id="picker-grid-7" class="grid grid-cols-6 gap-1.5"></div>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 mb-1.5">Kelas VIII</p>
+                    <div id="picker-grid-8" class="grid grid-cols-6 gap-1.5"></div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                    <button onclick="closeKelasPicker()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button onclick="applyKelasPicker()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Terapkan Kelas Terpilih</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Navigation Header -->
+    <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3.5 gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-indigo-500/20 shrink-0">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h1 class="font-extrabold text-base sm:text-lg tracking-tight">RDM Automation Hub</h1>
+                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">v3.6 Final</span>
+                        </div>
+                        <p class="text-xs text-slate-400">MTsN 1 Kota Kediri • Target: <span class="font-mono text-indigo-300">rdm.mtsnsatukotakediri.sch.id</span></p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 self-start md:self-auto">
+                    <a href="https://rdm.mtsnsatukotakediri.sch.id/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition">
+                        <span>Buka Portal RDM</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 4 Main Navigation Tabs -->
+            <nav class="flex gap-1.5 overflow-x-auto pb-3 pt-1 no-scrollbar" aria-label="Menu Utama">
+                <button id="nav-tab-script" onclick="switchTab('script')" class="nav-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 bg-indigo-600 text-white shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                    </svg>
+                    <span>1. Unduh & Instalasi Script v3.6</span>
+                </button>
+                <button id="nav-tab-excel" onclick="switchTab('excel')" class="nav-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                    </svg>
+                    <span>2. Generator Template Excel (.xlsx)</span>
+                </button>
+                <button id="nav-tab-bobot" onclick="switchTab('bobot')" class="nav-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+                    </svg>
+                    <span>3. Simulator Bobot & Nilai Akhir</span>
+                </button>
+                <button id="nav-tab-guide" onclick="switchTab('guide')" class="nav-tab-btn px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span>4. Panduan & Troubleshooting</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- =================================================================== -->
+        <!-- TAB 1: UNDUH & INSTALASI SCRIPT V3.6                                -->
+        <!-- =================================================================== -->
+        <section id="section-script" class="tab-section space-y-6">
+            <!-- Hero Banner -->
+            <div class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-xl border border-slate-800">
+                <div class="max-w-3xl">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold mb-3">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        Rilis Stabil • Kompatibel RDM MTsN 1 Kota Kediri
+                    </span>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">Otomatisasi Input Nilai, Hapus Massal & Bobot RDM v3.6</h2>
+                    <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                        Hemat waktu pengisian Rapor Digital Madrasah tanpa klik berulang. Dirancang khusus untuk mengimpor nilai langsung dari Excel, membersihkan kolom TP/LM yang keliru, serta menyeragamkan JTM dan bobot penilaian di seluruh kelas.
+                    </p>
+                </div>
+
+                <!-- 3 Fitur Utama -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
+                    <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-4">
+                        <div class="w-9 h-9 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center mb-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                        </div>
+                        <h3 class="font-bold text-sm text-white mb-1">1. Auto-Input Sumatif & SAS</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Mengisi nilai harian (TP/LM) dan SAS murni dari sheet <code class="text-emerald-300 font-mono">Nilai_Siswa</code> Excel tanpa nilai default, lengkap dengan materi dan KKTP.</p>
+                    </div>
+
+                    <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-4">
+                        <div class="w-9 h-9 rounded-lg bg-rose-500/20 text-rose-300 flex items-center justify-center mb-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </div>
+                        <h3 class="font-bold text-sm text-white mb-1">2. Batch Delete Checklist 24 Kelas</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Centang cepat kelas <span class="text-white font-semibold">7A–7L & 8A–8L</span> dengan deteksi dropdown <code class="text-sky-300 font-mono">AUTO</code> dan konfirmasi dialog otomatis.</p>
+                    </div>
+
+                    <div class="bg-white/5 backdrop-blur-sm border border-white/10 rounded-xl p-4">
+                        <div class="w-9 h-9 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center mb-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+                            </svg>
+                        </div>
+                        <h3 class="font-bold text-sm text-white mb-1">3. Ubah JTM & Bobot Massal</h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">Atur <span class="text-white font-semibold">JTM/Minggu</span>, <span class="text-white font-semibold">Bobot Sumatif</span>, dan <span class="text-white font-semibold">Bobot SAS</span> untuk semua kelas sekaligus dalam sekali klik.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3 Langkah Instalasi Tampermonkey -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+                <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-extrabold">i</span>
+                    3 Langkah Instalasi Tampermonkey
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 relative">
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold mb-2">Langkah 1</span>
+                        <h4 class="font-bold text-sm text-slate-900 mb-1">Install Ekstensi Tampermonkey</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Pasang ekstensi <strong>Tampermonkey</strong> di browser Google Chrome, Microsoft Edge, atau Brave Anda, lalu aktifkan <em>Developer Mode</em> pada pengaturan ekstensi browser jika diminta.</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 relative">
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-indigo-600 text-white text-xs font-bold mb-2">Langkah 2</span>
+                        <h4 class="font-bold text-sm text-slate-900 mb-1">Pasang Script RDM v3.6</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Klik tombol <strong>Salin Kode Script</strong> di bawah (atau unduh <code class="font-mono text-indigo-700">.user.js</code>), buka dashboard Tampermonkey → buat script baru (<strong>+</strong>) → tempel kode → tekan <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded text-[11px]">Ctrl+S</kbd>.</p>
+                    </div>
+                    <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-4 relative">
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-600 text-white text-xs font-bold mb-2">Langkah 3</span>
+                        <h4 class="font-bold text-sm text-slate-900 mb-1">Muat Excel & Jalankan di RDM</h4>
+                        <p class="text-xs text-slate-600 leading-relaxed">Login ke <code class="font-mono text-slate-800">rdm.mtsnsatukotakediri.sch.id</code>. Panel melayang <strong>⚡ RDM Automation v3.6</strong> akan muncul di pojok kanan bawah siap digunakan.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Interactive Code Box -->
+            <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-lg overflow-hidden">
+                <div class="px-4 sm:px-6 py-3.5 bg-slate-950 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="flex items-center gap-2.5">
+                        <div class="flex gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                        </div>
+                        <span class="font-mono text-xs sm:text-sm text-slate-300 font-semibold ml-1">RDM_Auto_v3.6.user.js</span>
+                        <span class="text-[11px] text-slate-500 hidden sm:inline">• UserScript Lengkap</span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="copyUserScript()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                            <span>📋 Salin Kode Script</span>
+                        </button>
+                        <button onclick="downloadUserScript()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                            <span>⬇️ Unduh RDM_Auto_v3.6.user.js</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative">
+                    <pre id="userscript-code-display" class="p-4 sm:p-6 text-xs font-mono text-slate-200 overflow-x-auto max-h-[540px] overflow-y-auto leading-relaxed selection:bg-indigo-500 selection:text-white"></pre>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 2: GENERATOR TEMPLATE EXCEL (.XLSX)                             -->
+        <!-- =================================================================== -->
+        <section id="section-excel" class="tab-section hidden space-y-6">
+            <!-- Header Bar Generator Excel -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">Generator Template Excel (.xlsx)</h2>
+                        <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold">Murni Nilai_Siswa</span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                        Susun konfigurasi <code class="font-mono text-indigo-700">Setting_TPLM</code>, <code class="font-mono text-indigo-700">Setting_SAS</code>, dan daftar nilai siswa tanpa kolom <em>Nilai_Default</em>.
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <input type="file" id="import-xlsx-input" accept=".xlsx,.xls" class="hidden" onchange="importExistingExcel(event)" />
+                    <button onclick="document.getElementById('import-xlsx-input').click()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold transition flex items-center gap-2">
+                        <span>📂 Import .xlsx Lama</span>
+                    </button>
+                    <button onclick="downloadGeneratedExcel()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/20 transition flex items-center gap-2">
+                        <span>📥 Download Template_RDM_Auto.xlsx</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sub-bagian 1: Setting_TPLM -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-600"></span>
+                            Sub-bagian 1: Sheet <span class="font-mono text-indigo-700">Setting_TPLM</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">Atur materi TP/LM dan KKTP per kelas atau kelompok kelas (pisahkan dengan koma).</p>
+                    </div>
+                    <button onclick="addTplmRow()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+                        <span>+ Tambah Baris TP/LM</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[760px]">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3 w-24">Dropdown_Ke</th>
+                                <th class="py-3 px-3 w-28">Aksi</th>
+                                <th class="py-3 px-3 w-56">Nama_Kelas</th>
+                                <th class="py-3 px-3 w-28">TP_LM_Ke</th>
+                                <th class="py-3 px-3">Ringkasan_Materi</th>
+                                <th class="py-3 px-3 w-24">KKTP</th>
+                                <th class="py-3 px-3 w-14 text-center">Hapus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-tplm" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sub-bagian 2: Setting_SAS -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                            Sub-bagian 2: Sheet <span class="font-mono text-emerald-700">Setting_SAS</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">Aktifkan input otomatis Sumatif Akhir Semester (SAS) dan tentukan KKTP.</p>
+                    </div>
+                    <button onclick="addSasRow()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+                        <span>+ Tambah Baris SAS</span>
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[620px]">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-3 w-28">Dropdown_Ke</th>
+                                <th class="py-3 px-3">Nama_Kelas</th>
+                                <th class="py-3 px-3 w-36">Input_SAS</th>
+                                <th class="py-3 px-3 w-28">KKTP</th>
+                                <th class="py-3 px-3 w-14 text-center">Hapus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-sas" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sub-bagian 3: Nilai_Siswa -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                            Sub-bagian 3: Sheet <span class="font-mono text-amber-700">Nilai_Siswa</span>
+                            <span id="siswa-count-badge" class="ml-1 px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 text-[11px] font-semibold">0 siswa</span>
+                        </h3>
+                        <p class="text-xs text-slate-500">Sumber utama nilai tiap siswa. Anda dapat menyalin langsung tabel dari Excel/Google Sheets.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="openPasteModal()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+                            <span>📋 Paste dari Excel / Google Sheets</span>
+                        </button>
+                        <button onclick="addSiswaRow()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition">
+                            + Tambah Siswa
+                        </button>
+                        <button onclick="clearSiswaRows()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+                            Kosongkan
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto max-h-[460px]">
+                    <table class="w-full text-left border-collapse min-w-[960px]">
+                        <thead class="sticky top-0 z-10">
+                            <tr class="bg-slate-100 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+                                <th class="py-3 px-2.5 w-20">DD_Ke</th>
+                                <th class="py-3 px-2.5 w-24">Kelas</th>
+                                <th class="py-3 px-2.5 w-20">No_Urut</th>
+                                <th class="py-3 px-2.5 w-32">NISN</th>
+                                <th class="py-3 px-2.5 min-w-[180px]">Nama_Siswa</th>
+                                <th class="py-3 px-2 w-20 text-center">TP_1</th>
+                                <th class="py-3 px-2 w-20 text-center">TP_2</th>
+                                <th class="py-3 px-2 w-20 text-center">TP_3</th>
+                                <th class="py-3 px-2 w-20 text-center">TP_4</th>
+                                <th class="py-3 px-2 w-20 text-center bg-emerald-50/80 text-emerald-800">SAS</th>
+                                <th class="py-3 px-2.5 w-12 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbody-siswa" class="divide-y divide-slate-200 text-xs"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 3: SIMULATOR BOBOT & NILAI AKHIR                                -->
+        <!-- =================================================================== -->
+        <section id="section-bobot" class="tab-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Panel Input Parameter Bobot -->
+                <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-slate-900">Simulator JTM, Bobot & Nilai Akhir</h2>
+                        <p class="text-xs text-slate-500 mt-1">Simulasikan proporsi bobot Kurikulum Merdeka sebelum menerapkannya ke seluruh kelas lewat tab <strong>⚖️ Ubah Bobot</strong> di RDM.</p>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1.5">Jumlah Jam Tatap Muka (JTM / Minggu)</label>
+                            <div class="flex items-center gap-3">
+                                <input id="sim-jtm" type="number" min="1" max="20" value="2" oninput="updateBobotSimulator()" class="w-24 rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                                <span class="text-xs text-slate-500">JP per minggu (Contoh: Informatika = <strong class="text-slate-700">2</strong> JP)</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-bold text-indigo-700 mb-1.5">Bobot Sumatif (Harian)</label>
+                                <input id="sim-bobot-sumatif" type="number" min="0" max="100" value="4" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-indigo-200 bg-indigo-50/40 px-3 py-2.5 text-base font-extrabold text-indigo-900 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-emerald-700 mb-1.5">Bobot SAS (Akhir Semester)</label>
+                                <input id="sim-bobot-sas" type="number" min="0" max="100" value="3" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-emerald-200 bg-emerald-50/40 px-3 py-2.5 text-base font-extrabold text-emerald-900 text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                            </div>
+                        </div>
+
+                        <!-- Preset Cepat -->
+                        <div class="flex flex-wrap gap-2 pt-1">
+                            <button onclick="setBobotPreset(4, 3)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">Default (4 : 3)</button>
+                            <button onclick="setBobotPreset(2, 1)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">2 : 1 (67% : 33%)</button>
+                            <button onclick="setBobotPreset(60, 40)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">60% : 40%</button>
+                            <button onclick="setBobotPreset(70, 30)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">70% : 30%</button>
+                        </div>
+                    </div>
+
+                    <!-- Visualisasi Progress Bar Persentase -->
+                    <div class="bg-slate-900 rounded-xl p-4 text-white space-y-3">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-indigo-300">Sumatif: <strong id="sim-pct-sumatif" class="text-white text-sm">57.1%</strong></span>
+                            <span class="text-emerald-300">SAS: <strong id="sim-pct-sas" class="text-white text-sm">42.9%</strong></span>
+                        </div>
+                        <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden flex p-0.5">
+                            <div id="sim-bar-sumatif" style="width: 57.1%" class="bg-indigo-500 h-full rounded-l-full transition-all duration-300"></div>
+                            <div id="sim-bar-sas" style="width: 42.9%" class="bg-emerald-500 h-full rounded-r-full transition-all duration-300"></div>
+                        </div>
+                        <p class="text-[11px] text-slate-400">
+                            Rumus RDM: <code class="text-slate-200">((Rata2_TP × Bobot_Sumatif) + (Nilai_SAS × Bobot_SAS)) ÷ Total_Bobot</code>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Panel Simulasi Perhitungan Nilai Rapor -->
+                <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-5">
+                    <div class="space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h3 class="text-base font-extrabold text-slate-900">Simulasi Perhitungan Nilai Akhir Rapor</h3>
+                                <p class="text-xs text-slate-500">Masukkan contoh nilai TP dan SAS siswa untuk melihat hasil akhir RDM.</p>
+                            </div>
+                            <span id="sim-jtm-badge" class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">Beban: 2 JTM</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nilai TP 1</label>
+                                <input id="sim-tp1" type="number" min="0" max="100" value="82" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nilai TP 2</label>
+                                <input id="sim-tp2" type="number" min="0" max="100" value="86" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nilai TP 3</label>
+                                <input id="sim-tp3" type="number" min="0" max="100" value="80" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Nilai TP 4</label>
+                                <input id="sim-tp4" type="number" min="0" max="100" value="88" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                            </div>
+                            <div class="col-span-2 sm:col-span-1">
+                                <label class="block text-[11px] font-bold text-emerald-700 mb-1">Nilai SAS</label>
+                                <input id="sim-sas-score" type="number" min="0" max="100" value="85" oninput="updateBobotSimulator()" class="w-full rounded-xl border border-emerald-300 bg-emerald-50/50 px-3 py-2 text-sm font-extrabold text-emerald-900 text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                            </div>
+                        </div>
+
+                        <!-- Hasil Kalkulasi -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                                <p class="text-xs text-slate-500 font-medium">Rata-rata Sumatif (TP)</p>
+                                <p id="sim-res-avg-tp" class="text-2xl font-extrabold text-indigo-700 mt-1">84.00</p>
+                                <p id="sim-res-contrib-tp" class="text-[11px] text-slate-500 mt-1">Kontribusi: 48.00 poin</p>
+                            </div>
+                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                                <p class="text-xs text-slate-500 font-medium">Nilai SAS</p>
+                                <p id="sim-res-sas" class="text-2xl font-extrabold text-emerald-700 mt-1">85.00</p>
+                                <p id="sim-res-contrib-sas" class="text-[11px] text-slate-500 mt-1">Kontribusi: 36.43 poin</p>
+                            </div>
+                            <div class="rounded-xl bg-gradient-to-br from-indigo-600 to-emerald-600 text-white p-4 shadow-md">
+                                <p class="text-xs text-indigo-100 font-medium">Nilai Akhir Rapor</p>
+                                <div class="flex items-baseline gap-2 mt-1">
+                                    <p id="sim-res-final" class="text-3xl font-extrabold">84.43</p>
+                                    <span id="sim-res-round" class="text-xs bg-white/20 px-2 py-0.5 rounded-md font-bold">Bulat: 84</span>
+                                </div>
+                                <p class="text-[11px] text-emerald-100 mt-1">Siap cetak rapor RDM</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div>
+                            <strong>Tips Multi-Mapel di Panel RDM:</strong> Jika Anda mengajar 2 dropdown mapel berbeda (misal Dropdown 1 = 2 JP dan Dropdown 2 = 3 JP), ketik <code class="font-mono bg-white px-1.5 py-0.5 rounded border border-amber-200">2, 3</code> pada kolom <strong>JTM / Minggu</strong> di panel RDM.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =================================================================== -->
+        <!-- TAB 4: PANDUAN & TROUBLESHOOTING                                    -->
+        <!-- =================================================================== -->
+        <section id="section-guide" class="tab-section hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Struktur Kolom Excel -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold">1</span>
+                        Struktur 3 Sheet Utama Excel (v3.6)
+                    </h2>
+                    <div class="space-y-3 text-xs text-slate-600">
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <p class="font-bold text-slate-900 mb-1">Sheet 1: <code class="text-indigo-700 font-mono">Setting_TPLM</code></p>
+                            <p class="mb-1.5">Mengatur rencana input atau hapus kolom Sumatif (TP/LM) per kelas.</p>
+                            <p class="font-mono text-[11px] bg-white p-2 rounded-lg border border-slate-200 text-slate-700">
+                                Dropdown_Ke | Aksi | Nama_Kelas | TP_LM_Ke | Ringkasan_Materi | KKTP
+                            </p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <p class="font-bold text-slate-900 mb-1">Sheet 2: <code class="text-emerald-700 font-mono">Setting_SAS</code></p>
+                            <p class="mb-1.5">Mengaktifkan otomatisasi pengisian nilai Sumatif Akhir Semester.</p>
+                            <p class="font-mono text-[11px] bg-white p-2 rounded-lg border border-slate-200 text-slate-700">
+                                Dropdown_Ke | Nama_Kelas | Input_SAS (Ya/Tidak) | KKTP
+                            </p>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <p class="font-bold text-slate-900 mb-1">Sheet 3: <code class="text-amber-700 font-mono">Nilai_Siswa</code></p>
+                            <p class="mb-1.5">Satu-satunya sumber nilai siswa (tanpa kolom Nilai_Default). Kolom TP bisa ditambah sesuai kebutuhan (<code class="font-mono">TP_1</code>, <code class="font-mono">TP_2</code>, ..., <code class="font-mono">TP_6</code>).</p>
+                            <p class="font-mono text-[11px] bg-white p-2 rounded-lg border border-slate-200 text-slate-700">
+                                Dropdown_Ke | Nama_Kelas | No_Urut | NISN | Nama_Siswa | TP_1 | TP_2 | TP_3 | TP_4 | SAS
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Urutan Pencocokan & Cara Kerja AUTO -->
+                <div class="space-y-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold">2</span>
+                            Urutan Prioritas Pencocokan Siswa
+                        </h2>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Saat mengisi form nilai Sumatif maupun SAS di RDM, skrip mencocokkan baris siswa pada tabel RDM dengan data Excel menggunakan 3 tingkat fallback otomatis:
+                        </p>
+                        <ol class="space-y-2 text-xs">
+                            <li class="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-950">
+                                <span class="w-5 h-5 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-[11px] shrink-0">1</span>
+                                <span><strong>NISN (Prioritas Utama):</strong> Mencocokkan nomor NISN siswa (minimal 5 digit). Paling akurat dan kebal perbedaan ejaan nama.</span>
+                            </li>
+                            <li class="flex items-center gap-2.5 p-2.5 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950">
+                                <span class="w-5 h-5 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-[11px] shrink-0">2</span>
+                                <span><strong>Nama_Siswa (Fallback Kedua):</strong> Jika NISN kosong/tidak cocok, skrip mencari kecocokan nama lengkap siswa (case-insensitive).</span>
+                            </li>
+                            <li class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-800">
+                                <span class="w-5 h-5 rounded-full bg-slate-700 text-white font-bold flex items-center justify-center text-[11px] shrink-0">3</span>
+                                <span><strong>No_Urut (Fallback Ketiga):</strong> Jika NISN & Nama tidak cocok, skrip menggunakan nomor urut absen baris tabel. Jika tetap kosong, diisi <code class="font-mono">0</code>.</span>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-3">
+                        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-bold">3</span>
+                            Cara Kerja Deteksi Dropdown <code class="font-mono text-sky-700">AUTO</code>
+                        </h2>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Pada fitur <strong>Batch Delete TP/LM</strong>, kotak DD diisi <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-800">AUTO</code> secara default. Skrip akan memindai seluruh menu dropdown mata pelajaran di sidebar kiri RDM, menemukan letak kelas yang Anda centang (misalnya VII.A di Dropdown 1 dan VIII.A di Dropdown 2), lalu masuk dan menghapus TP/LM yang diminta secara berurutan.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Troubleshooting Accordion / Cards -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center text-sm font-bold">!</span>
+                    Solusi Kendala Umum (Troubleshooting)
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                        <h3 class="font-bold text-slate-900">Panel RDM Automation tidak muncul di pojok kanan bawah</h3>
+                        <p class="text-slate-600 leading-relaxed">Pastikan ekstensi Tampermonkey aktif (ikon berwarna merah/hitam, bukan abu-abu), script v3.6 berstatus <strong>Enabled</strong>, dan URL browser diawali <code class="font-mono">https://rdm.mtsnsatukotakediri.sch.id/</code>. Tekan <kbd class="px-1.5 py-0.5 bg-white border border-slate-300 rounded">F5</kbd> untuk memuat ulang halaman.</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                        <h3 class="font-bold text-slate-900">Status menampilkan "Terisi 0/28 siswa dari Excel"</h3>
+                        <p class="text-slate-600 leading-relaxed">Periksa kesesuaian nilai kolom <code class="font-mono">Dropdown_Ke</code> dan <code class="font-mono">Nama_Kelas</code> (misal <code class="font-mono">VII.A</code> atau <code class="font-mono">7A</code>) antara sheet <code class="font-mono">Setting_TPLM</code> dan <code class="font-mono">Nilai_Siswa</code>, serta pastikan header kolom nilai bernama <code class="font-mono">TP_1</code>, <code class="font-mono">TP_2</code>, dan <code class="font-mono">SAS</code>.</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                        <h3 class="font-bold text-slate-900">TP/LM yang sudah ada di RDM tidak tertimpa</h3>
+                        <p class="text-slate-600 leading-relaxed">Memang demikian! Skrip menggunakan mode <em>Fill the Blank</em> — TP/LM yang sudah tersimpan di tabel RDM akan dilewati otomatis. Jika ingin memperbarui nilainya, jalankan <strong>Batch Delete</strong> pada TP/LM tersebut terlebih dahulu lalu jalankan ulang <strong>Mulai Input</strong>.</p>
+                    </div>
+                    <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1.5">
+                        <h3 class="font-bold text-slate-900">Proses berhenti karena koneksi server RDM lambat</h3>
+                        <p class="text-slate-600 leading-relaxed">Skrip memiliki batas waktu tunggu 45 detik per transaksi agar tidak menggantung. Jika server sempat <em>timeout</em>, cukup klik tombol <strong>▶ Mulai Input</strong> kembali — kelas dan TP yang sudah tersimpan akan otomatis dilewati.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
+        RDM Automation Hub v3.6 • Alat Bantu Administrasi Nilai Guru MTsN 1 Kota Kediri
+    </footer>
+
+    <!-- ======================================================================= -->
+    <!-- JAVASCRIPT LOGIC                                                        -->
+    <!-- ======================================================================= -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. KODE LENGKAP USERSCRIPT TAMPERMONKEY V3.6 (UTUH TANPA PEMOTONGAN)
+        // ---------------------------------------------------------------------
+        const USERSCRIPT_V36_CODE = `// ==UserScript==
+// @name         RDM Auto Input, Batch Delete & Bobot (Excel)
+// @namespace    http://tampermonkey.net/
+// @version      3.6
+// @description  Auto-input Sumatif & SAS murni dari sheet Nilai_Siswa, batch delete 7A-8L, dan ubah JTM + bobot semua kelas
+// @match        https://rdm.mtsnsatukotakediri.sch.id/*
+// @require      https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js
+// @grant        none
+// ==/UserScript==
+
+(function () {
+    'use strict';
+
+    const STATE_KEY = 'RDM_AUTO_MULTI_STATUS';
+    const MODE_KEY = 'RDM_AUTO_ACTIVE_MODE';
+    const TAB_KEY = 'RDM_AUTO_ACTIVE_TAB';
+    const CLASS_IDX_KEY = 'RDM_AUTO_CLASS_IDX';
+    const EXCEL_DATA_KEY = 'RDM_AUTO_EXCEL_DATA';
+    const BOBOT_PLAN_KEY = 'RDM_AUTO_BOBOT_PLAN';
+    const BOBOT_CFG_KEY = 'RDM_AUTO_BOBOT_CFG';
+    const DEL_CHECKED_KEY = 'RDM_AUTO_DEL_CHECKED';
+    const DEL_CFG_KEY = 'RDM_AUTO_DEL_CFG';
+    const SAS_DONE_KEY = 'RDM_AUTO_SAS_DONE';
+    const SUMATIF_SCANNED_KEY = 'RDM_AUTO_SUMATIF_SCANNED';
+    const DELETE_DONE_KEY = 'RDM_AUTO_DELETE_DONE';
+
+    const KELAS_7_LIST = ['7A', '7B', '7C', '7D', '7E', '7F', '7G', '7H', '7I', '7J', '7K', '7L'];
+    const KELAS_8_LIST = ['8A', '8B', '8C', '8D', '8E', '8F', '8G', '8H', '8I', '8J', '8K', '8L'];
+
+    let activePaket = null;
+    let lastActionKey = '';
+    let lastActionTime = 0;
+    let lastPopupClickTime = 0;
+    let lastRowCount = 0;
+    let stableTicks = 0;
+    let isProcessingForm = false;
+    let justSubmittedForm = false;
+    let lastSavedStage = null;
+    let sasClickTime = 0;
+    let activeSasSaveBtn = null;
+    let bobotClickTime = 0;
+    let activeBobotSaveBtn = null;
+    let bobotReadyTicks = 0;
+    let waitVerifyStart = 0;
+    let postProcessWaitUntil = 0;
+    let isSwitchingClass = false;
+    let hashBeforeSwitch = '';
+    let tableWaitStart = 0;
+
+    const getState = () => sessionStorage.getItem(STATE_KEY) || 'IDLE';
+    const setState = (val) => {
+        sessionStorage.setItem(STATE_KEY, val);
+        updatePanelUI();
+    };
+
+    const getActiveMode = () => sessionStorage.getItem(MODE_KEY) || 'PLAN';
+    const setActiveMode = (val) => sessionStorage.setItem(MODE_KEY, val);
+
+    const getActiveTab = () => sessionStorage.getItem(TAB_KEY) || 'NILAI';
+    const setActiveTab = (val) => {
+        sessionStorage.setItem(TAB_KEY, val);
+        applyTabVisibility();
+    };
+
+    const origWindowConfirm = window.confirm;
+    window.confirm = function (msg) {
+        if (getState() === 'RUNNING') {
+            return true;
+        }
+        return origWindowConfirm.apply(this, arguments);
+    };
+
+    function normalizeKelas(str) {
+        return String(str || '')
+            .toUpperCase()
+            .replace(/^VIII\\b/, '8')
+            .replace(/^VII\\b/, '7')
+            .replace(/^IX\\b/, '9')
+            .replace(/[^A-Z0-9]/g, '');
+    }
+
+    function formatDisplayKelas(norm) {
+        if (/^7([A-Z])$/.test(norm)) return \`VII.\${norm.slice(1)}\`;
+        if (/^8([A-Z])$/.test(norm)) return \`VIII.\${norm.slice(1)}\`;
+        if (/^9([A-Z])$/.test(norm)) return \`IX.\${norm.slice(1)}\`;
+        return norm;
+    }
+
+    function normalizeTpToken(val) {
+        const s = String(val || '').trim().toUpperCase();
+        if (s === 'SEMUA' || s === 'ALL' || s === '*') return 'SEMUA';
+        return /^\\d+$/.test(s) ? String(parseInt(s, 10)) : String(val || '').trim();
+    }
+
+    function splitTokens(rawStr) {
+        return String(rawStr || '')
+            .split(/[,;]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+    }
+
+    function isTpSudahAda(daftarTersimpan, targetTp) {
+        const target = normalizeTpToken(targetTp);
+        return daftarTersimpan.some(item => normalizeTpToken(item) === target);
+    }
+
+    function getPlan() {
+        try {
+            const raw = sessionStorage.getItem(EXCEL_DATA_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (_) {}
+        return [];
+    }
+
+    function getBobotPlan() {
+        try {
+            const raw = sessionStorage.getItem(BOBOT_PLAN_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            }
+        } catch (_) {}
+        return [];
+    }
+
+    function getBobotConfig() {
+        try {
+            const raw = sessionStorage.getItem(BOBOT_CFG_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && parsed.sumatif !== undefined && parsed.sas !== undefined) {
+                    return {
+                        jtm: parsed.jtm !== undefined ? String(parsed.jtm) : '2',
+                        sumatif: String(parsed.sumatif),
+                        sas: String(parsed.sas),
+                        target: String(parsed.target || 'SEMUA')
+                    };
+                }
+            }
+        } catch (_) {}
+        return { jtm: '2', sumatif: '4', sas: '3', target: 'SEMUA' };
+    }
+
+    function getSavedDelChecked() {
+        try {
+            const raw = sessionStorage.getItem(DEL_CHECKED_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed)) return parsed;
+            }
+        } catch (_) {}
+        return ['7A', '7B', '7C'];
+    }
+
+    function getSavedDelConfig() {
+        try {
+            const raw = sessionStorage.getItem(DEL_CFG_KEY);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed) {
+                    return {
+                        dd: String(parsed.dd || 'AUTO'),
+                        tp: String(parsed.tp || '1, 2')
+                    };
+                }
+            }
+        } catch (_) {}
+        return { dd: 'AUTO', tp: '1, 2' };
+    }
+
+    function getJsonMap(key) {
+        try {
+            return JSON.parse(sessionStorage.getItem(key) || '{}');
+        } catch (_) {
+            return {};
+        }
+    }
+
+    function setJsonMapFlag(key, mapKey) {
+        const map = getJsonMap(key);
+        map[mapKey] = true;
+        sessionStorage.setItem(key, JSON.stringify(map));
+    }
+
+    const getCompletedSas = () => getJsonMap(SAS_DONE_KEY);
+    const markSasCompleted = (classKey) => setJsonMapFlag(SAS_DONE_KEY, classKey);
+    const getScannedSumatif = () => getJsonMap(SUMATIF_SCANNED_KEY);
+    const markSumatifScanned = (classKey) => setJsonMapFlag(SUMATIF_SCANNED_KEY, classKey);
+    const getCompletedDeletes = () => getJsonMap(DELETE_DONE_KEY);
+    const markDeleteCompleted = (delKey) => setJsonMapFlag(DELETE_DONE_KEY, delKey);
+
+    function clearProgressFlags() {
+        sessionStorage.removeItem(SAS_DONE_KEY);
+        sessionStorage.removeItem(SUMATIF_SCANNED_KEY);
+        sessionStorage.removeItem(DELETE_DONE_KEY);
+    }
+
+    const getClassIdx = () => {
+        const idx = parseInt(sessionStorage.getItem(CLASS_IDX_KEY) || '0', 10);
+        return Number.isNaN(idx) ? 0 : idx;
+    };
+    const setClassIdx = (idx) => sessionStorage.setItem(CLASS_IDX_KEY, String(idx));
+
+    function setNativeNgValue(el, val) {
+        if (!el) return;
+        const strVal = String(val);
+        el.value = strVal;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    function smartClick(el, key, label) {
+        if (!el) return false;
+        const now = Date.now();
+        if (lastActionKey === key && now - lastActionTime < 1200) return false;
+        lastActionKey = key;
+        lastActionTime = now;
+        updateStatusText(label);
+        el.click();
+        return true;
+    }
+
+    function isElementVisible(el) {
+        if (!el) return false;
+        if (el.classList.contains('ng-hide')) return false;
+        const style = getComputedStyle(el);
+        if (style.display === 'none' || style.visibility === 'hidden') return false;
+        return el.getClientRects().length > 0;
+    }
+
+    function findPositiveDialogButton(rootEl) {
+        const byClass = rootEl.querySelector('button.swal2-confirm, button.confirm');
+        if (byClass && isElementVisible(byClass) && !byClass.disabled) return byClass;
+
+        const buttons = Array.from(rootEl.querySelectorAll('button, a.btn, input[type="button"], input[type="submit"]'));
+        return buttons.find(btn => {
+            if (!isElementVisible(btn) || btn.disabled) return false;
+            const txt = (btn.innerText || btn.value || '').replace(/\\s+/g, ' ').trim();
+            if (/^(tidak|batal|no|cancel|tutup|close)\\b/i.test(txt)) return false;
+            return /^(ya|yes|hapus|ok|lanjut|setuju)\\b/i.test(txt);
+        }) || null;
+    }
+
+    function handleOverlayDanPopup() {
+        const now = Date.now();
+
+        const swalEl = document.querySelector('.swal2-container, .sweet-alert');
+        if (isElementVisible(swalEl)) {
+            const isToast = swalEl.classList.contains('swal2-toast-shown') || Boolean(swalEl.querySelector('.swal2-toast'));
+            if (!isToast) {
+                const text = (swalEl.innerText || '').toLowerCase();
+                const isLoading = text.includes('harap bersabar') || text.includes('sedang memproses') || Boolean(swalEl.querySelector('.swal2-loading'));
+                if (!isLoading) {
+                    const confirmBtn = findPositiveDialogButton(swalEl);
+                    if (confirmBtn && now - lastPopupClickTime > 600) {
+                        lastPopupClickTime = now;
+                        updateStatusText('Konfirmasi popup -> Klik Ya...');
+                        confirmBtn.click();
+                    }
+                }
+                return true;
+            }
+        }
+
+        const dialogModals = Array.from(document.querySelectorAll('.modal.show, .modal.in, .bootbox.modal, [role="dialog"]'))
+            .filter(m => isElementVisible(m) && !m.classList.contains('edit-modal') && !m.closest('#rdm-auto-panel'));
+
+        for (const dlg of dialogModals) {
+            const text = (dlg.innerText || '').toLowerCase();
+            if (/yakin|hapus|konfirmasi|delete|menghapus/i.test(text)) {
+                const confirmBtn = findPositiveDialogButton(dlg);
+                if (confirmBtn && now - lastPopupClickTime > 600) {
+                    lastPopupClickTime = now;
+                    updateStatusText('Konfirmasi hapus -> Klik Ya...');
+                    confirmBtn.click();
+                }
+                return true;
+            }
+        }
+
+        const visibleText = (document.body.innerText || '').toLowerCase();
+        if (visibleText.includes('harap bersabar') || visibleText.includes('sedang memproses data')) {
+            return true;
+        }
+
+        const blockOverlays = Array.from(document.querySelectorAll('.blockUI, .blockOverlay'));
+        return blockOverlays.some(el => isElementVisible(el));
+    }
+
+    function scanAllSidebarClasses() {
+        const dropdowns = Array.from(document.querySelectorAll('#sidebar .c-sidebar-nav-dropdown'));
+        const classes = [];
+
+        dropdowns.forEach((dd, idx) => {
+            const links = Array.from(dd.querySelectorAll('a[ui-sref*="kelas.beranda"]'));
+            if (links.length === 0) return;
+
+            const toggle = dd.querySelector('.c-sidebar-nav-dropdown-toggle');
+            const mapel = toggle ? toggle.innerText.replace(/\\s+/g, ' ').trim() : \`Dropdown \${idx + 1}\`;
+
+            links.forEach(a => {
+                const span = a.querySelector('span[ng-bind="kls.nama_kelas"]');
+                const label = (span ? span.innerText : a.innerText).trim();
+                if (!label) return;
+                classes.push({
+                    dropdown: idx + 1,
+                    mapel,
+                    label,
+                    normKelas: normalizeKelas(label)
+                });
+            });
+        });
+
+        return classes;
+    }
+
+    function findSidebarClassLink(kelasObj) {
+        const dropdowns = Array.from(document.querySelectorAll('#sidebar .c-sidebar-nav-dropdown'));
+        const targetDropdown = dropdowns[kelasObj.dropdown - 1];
+        if (!targetDropdown) return { targetDropdown: null, linkKelas: null };
+
+        const linkKelas = Array.from(targetDropdown.querySelectorAll('a[ui-sref*="kelas.beranda"]'))
+            .find(a => {
+                const span = a.querySelector('span[ng-bind="kls.nama_kelas"]');
+                const text = span ? span.innerText.trim() : a.innerText.trim();
+                return normalizeKelas(text) === kelasObj.normKelas;
+            }) || null;
+
+        return { targetDropdown, linkKelas };
+    }
+
+    function isCurrentClassActiveInSidebar(kelasObj) {
+        const { linkKelas } = findSidebarClassLink(kelasObj);
+        if (!linkKelas) return false;
+        return linkKelas.classList.contains('active') || Boolean(linkKelas.closest('.active, .c-active'));
+    }
+
+    function pilihKelasDariDropdown(kelasObj) {
+        const { targetDropdown, linkKelas } = findSidebarClassLink(kelasObj);
+
+        if (!targetDropdown) {
+            updateStatusText(\`Menunggu dropdown \${kelasObj.dropdown} di sidebar...\`);
+            return;
+        }
+
+        if (!linkKelas) {
+            updateStatusText(\`Kelas \${kelasObj.label} tidak ada di dropdown \${kelasObj.dropdown}\`);
+            return;
+        }
+
+        const isDropdownOpen = targetDropdown.classList.contains('c-show') || isElementVisible(linkKelas);
+        if (!isDropdownOpen) {
+            const dropdownToggle = targetDropdown.querySelector('.c-sidebar-nav-dropdown-toggle');
+            if (dropdownToggle) {
+                smartClick(dropdownToggle, \`dd-\${kelasObj.dropdown}-\${kelasObj.normKelas}\`, \`Buka dropdown \${kelasObj.dropdown}...\`);
+            }
+            return;
+        }
+
+        linkKelas.scrollIntoView({ block: 'nearest' });
+        smartClick(linkKelas, \`pilih-dd\${kelasObj.dropdown}-\${kelasObj.normKelas}\`, \`[DD\${kelasObj.dropdown}] Masuk kelas \${kelasObj.label}...\`);
+    }
+
+    function getDaftarTpTersimpan() {
+        const mainTable = document.querySelector('table[dt-options="dtOptions"]');
+        if (!mainTable) return null;
+
+        let namaKomponen = null;
+        try {
+            if (window.angular) {
+                let sc = window.angular.element(mainTable).scope();
+                while (sc) {
+                    if (Array.isArray(sc.datakomponen)) {
+                        namaKomponen = sc.datakomponen.map(k => String(k.komponennilai_nama ?? '').trim());
+                        break;
+                    }
+                    sc = sc.$parent;
+                }
+            }
+        } catch (_) {}
+
+        if (namaKomponen === null) {
+            const bodyRows = Array.from(mainTable.querySelectorAll('tbody tr'))
+                .filter(tr => !tr.querySelector('.dataTables_empty'));
+
+            if (bodyRows.length === 0) {
+                if (!tableWaitStart) tableWaitStart = Date.now();
+                if (Date.now() - tableWaitStart < 1500) return null;
+                return [];
+            }
+
+            const spans = Array.from(mainTable.querySelectorAll('thead tr:nth-child(2) th span[ng-bind="kom.komponennilai_nama"]'));
+            if (spans.length > 0) {
+                namaKomponen = spans.map(s => s.innerText.trim());
+            } else {
+                const ths = Array.from(mainTable.querySelectorAll('thead tr:nth-child(2) th'));
+                namaKomponen = ths.map(th => th.innerText.trim());
+            }
+        }
+
+        tableWaitStart = 0;
+        return namaKomponen;
+    }
+
+    function klikHapusTpDiTabel(targetTpKe, kelasObj) {
+        const mainTable = document.querySelector('table[dt-options="dtOptions"]');
+        if (!mainTable) return false;
+
+        const targetNorm = normalizeTpToken(targetTpKe);
+        const headerRows = Array.from(mainTable.querySelectorAll('thead tr'));
+        let matchedTh = null;
+        let matchedRowIdx = -1;
+        let matchedColIdx = -1;
+
+        headerRows.forEach((tr, rIdx) => {
+            if (matchedTh) return;
+            const cells = Array.from(tr.children);
+            cells.forEach((th, cIdx) => {
+                if (matchedTh) return;
+                const span = th.querySelector('span[ng-bind="kom.komponennilai_nama"]');
+                const raw = span ? span.innerText.trim() : th.innerText.trim();
+                if (normalizeTpToken(raw) === targetNorm) {
+                    matchedTh = th;
+                    matchedRowIdx = rIdx;
+                    matchedColIdx = cIdx;
+                }
+            });
+        });
+
+        if (!matchedTh) {
+            updateStatusText(\`[\${kelasObj.label}] Kolom TP/LM \${targetTpKe} tidak ditemukan\`);
+            return false;
+        }
+
+        const findDelInNode = (node) => {
+            if (!node) return null;
+            return (
+                node.querySelector('[ng-click*="hapus" i], [ng-click*="delete" i], [title*="hapus" i], [data-original-title*="hapus" i], [aria-label*="hapus" i]') ||
+                node.querySelector('.fa-trash, .fa-trash-o, .fa-trash-alt, .cil-trash, .glyphicon-trash')?.closest('a, button, span, i') ||
+                node.querySelector('button.btn-danger, a.btn-danger, .text-danger')
+            );
+        };
+
+        let delTrigger = findDelInNode(matchedTh);
+
+        if (!delTrigger && matchedRowIdx + 1 < headerRows.length) {
+            const nextRowCells = Array.from(headerRows[matchedRowIdx + 1].children);
+            delTrigger = findDelInNode(nextRowCells[matchedColIdx]);
+        }
+
+        if (!delTrigger) {
+            updateStatusText(\`[\${kelasObj.label}] Tombol hapus TP \${targetTpKe} tidak ditemukan\`);
+            return false;
+        }
+
+        lastSavedStage = \`DEL:\${targetNorm}\`;
+        waitVerifyStart = Date.now();
+        postProcessWaitUntil = Date.now() + 500;
+        updateStatusText(\`[DD\${kelasObj.dropdown} | \${kelasObj.label}] Hapus TP/LM \${targetTpKe}...\`);
+        delTrigger.click();
+        return true;
+    }
+
+    function cariNilaiSiswa(kelasObj, rowEl, rowIndex, scoreKey) {
+        const list = kelasObj.siswaList || [];
+        if (list.length === 0) return null;
+
+        const rowText = (rowEl.innerText || '').toLowerCase().replace(/\\s+/g, ' ');
+        const noUrut = rowIndex + 1;
+
+        let matched = list.find(s => s.nisn && s.nisn.length >= 5 && rowText.includes(s.nisn));
+        if (!matched) {
+            matched = list.find(s => s.nama && s.nama.length >= 3 && rowText.includes(s.nama.toLowerCase()));
+        }
+        if (!matched) {
+            matched = list.find(s => s.noUrut === noUrut);
+        }
+
+        if (matched && matched.scores && matched.scores[scoreKey] !== undefined && matched.scores[scoreKey] !== '') {
+            return String(matched.scores[scoreKey]);
+        }
+        return null;
+    }
+
+    function isiDanSimpanModalSumatif(modalEl, kelasObj) {
+        if (isProcessingForm) return;
+        isProcessingForm = true;
+
+        const paket = activePaket;
+        const prefix = \`[DD\${kelasObj.dropdown} | \${kelasObj.label} | TP \${paket.tpKe}]\`;
+        const inputTp = modalEl.querySelector('input[ng-model="knilai.komponennilai_nama"]');
+        const textareaMateri = modalEl.querySelector('textarea[ng-model="knilai.komponennilai_materi"]');
+        const inputKktp = modalEl.querySelector('input[ng-model="knilai.komponennilai_kktp"]');
+
+        updateStatusText(\`\${prefix} Isi materi & KKTP...\`);
+        setNativeNgValue(inputTp, paket.tpKe);
+        setNativeNgValue(textareaMateri, paket.tpMateri);
+        setNativeNgValue(inputKktp, paket.kktp);
+
+        setTimeout(() => {
+            const rows = Array.from(modalEl.querySelectorAll('tbody tr')).filter(tr =>
+                tr.querySelector('input[ng-model="knilai.tambahharian[tr.siswa_id]"]')
+            );
+
+            let matchedCount = 0;
+            rows.forEach((tr, idx) => {
+                const inp = tr.querySelector('input[ng-model="knilai.tambahharian[tr.siswa_id]"]');
+                const customScore = cariNilaiSiswa(kelasObj, tr, idx, paket.tpKe);
+                if (customScore !== null) {
+                    matchedCount++;
+                    setNativeNgValue(inp, customScore);
+                } else {
+                    setNativeNgValue(inp, '0');
+                }
+            });
+
+            updateStatusText(\`\${prefix} Terisi \${matchedCount}/\${rows.length} siswa dari Excel...\`);
+
+            setTimeout(() => {
+                const form = modalEl.querySelector('form[ng-submit="savedataharian()"]');
+                const saveBtn = modalEl.querySelector('button[type="submit"]');
+
+                if (form && !form.checkValidity()) {
+                    updateStatusText(\`Gagal [\${kelasObj.label}]: Ada kolom wajib kosong\`);
+                    isProcessingForm = false;
+                    setState('IDLE');
+                    return;
+                }
+
+                if (saveBtn) {
+                    updateStatusText(\`\${prefix} Menyimpan (\${matchedCount}/\${rows.length})...\`);
+                    lastSavedStage = \`TP:\${paket.tpKe}\`;
+                    waitVerifyStart = Date.now();
+                    justSubmittedForm = true;
+                    isProcessingForm = false;
+                    saveBtn.click();
+                } else {
+                    updateStatusText('Error: Tombol Save Sumatif tidak ditemukan');
+                    isProcessingForm = false;
+                    setState('IDLE');
+                }
+            }, 200);
+        }, 150);
+    }
+
+    function cariTombolSimpanSas(containerEl) {
+        const isVisibleValid = (el) => isElementVisible(el) && !el.closest('#rdm-auto-panel');
+
+        const byAttr = Array.from(
+            containerEl.querySelectorAll('button[type="submit"], input[type="submit"], button[ng-click*="save"], button[ng-click*="simpan"], a[ng-click*="save"], a[ng-click*="simpan"]')
+        ).find(isVisibleValid);
+        if (byAttr) return byAttr;
+
+        return Array.from(document.querySelectorAll('button, a.btn, input[type="button"], input[type="submit"]')).find(el => {
+            if (!isVisibleValid(el)) return false;
+            const txt = (el.innerText || el.value || '').replace(/\\s+/g, ' ').trim();
+            return /\\b(simpan|save)\\b/i.test(txt);
+        }) || null;
+    }
+
+    function isiDanSimpanSas(containerEl, kelasObj) {
+        if (isProcessingForm) return;
+        isProcessingForm = true;
+
+        const sas = kelasObj.sasConfig;
+        const prefix = \`[DD\${kelasObj.dropdown} | \${kelasObj.label} | SAS]\`;
+
+        const inputKktp = containerEl.querySelector('input[ng-model*="kktp"]');
+        if (inputKktp && sas.kktp) {
+            setNativeNgValue(inputKktp, sas.kktp);
+        }
+
+        const rows = Array.from(containerEl.querySelectorAll('tbody tr')).filter(tr => {
+            if (tr.querySelector('.dataTables_empty')) return false;
+            return Boolean(tr.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([disabled])'));
+        });
+
+        let matchedCount = 0;
+        rows.forEach((tr, idx) => {
+            const inp = tr.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([disabled])');
+            if (!inp) return;
+            const customScore = cariNilaiSiswa(kelasObj, tr, idx, 'SAS');
+            if (customScore !== null) {
+                matchedCount++;
+                setNativeNgValue(inp, customScore);
+            } else {
+                setNativeNgValue(inp, '0');
+            }
+        });
+
+        updateStatusText(\`\${prefix} Terisi \${matchedCount}/\${rows.length} siswa dari Excel...\`);
+
+        setTimeout(() => {
+            const saveBtn = cariTombolSimpanSas(containerEl);
+
+            if (!saveBtn) {
+                updateStatusText(\`\${prefix} Error: Tombol Simpan SAS tidak ditemukan\`);
+                isProcessingForm = false;
+                setState('IDLE');
+                return;
+            }
+
+            saveBtn.scrollIntoView({ block: 'center' });
+            updateStatusText(\`\${prefix} Menyimpan SAS (\${matchedCount}/\${rows.length})...\`);
+            activeSasSaveBtn = saveBtn;
+            lastSavedStage = 'SAS';
+            sasClickTime = Date.now();
+            waitVerifyStart = Date.now();
+            justSubmittedForm = true;
+            isProcessingForm = false;
+            saveBtn.click();
+        }, 350);
+    }
+
+    function resolveJtmForClass(kelasObj, jtmRaw) {
+        const tokens = splitTokens(jtmRaw);
+        if (tokens.length === 0) return '';
+        if (tokens.length === 1) return tokens[0];
+        const ddIdx = Math.max(0, (kelasObj.dropdown || 1) - 1);
+        return tokens[ddIdx] !== undefined ? tokens[ddIdx] : tokens[tokens.length - 1];
+    }
+
+    function isiDanSimpanBobot(formEl, kelasObj, cfg) {
+        if (isProcessingForm) return;
+        isProcessingForm = true;
+
+        const prefix = \`[DD\${kelasObj.dropdown} | \${kelasObj.label} | Bobot]\`;
+        const inputJtm = formEl.querySelector('input[ng-model="bobot.bebanjtm"]');
+        const inputSumatif = formEl.querySelector('input[ng-model="bobot.bobotkelas[\\'harian\\']"]');
+        const inputSas = formEl.querySelector('input[ng-model="bobot.bobotkelas[\\'paspat\\']"]');
+
+        if (!inputSumatif || !inputSas) {
+            updateStatusText(\`\${prefix} Error: Kolom input bobot tidak ditemukan\`);
+            isProcessingForm = false;
+            setState('IDLE');
+            return;
+        }
+
+        const targetJtm = resolveJtmForClass(kelasObj, cfg.jtm);
+        if (inputJtm) {
+            if (targetJtm !== '') {
+                setNativeNgValue(inputJtm, targetJtm);
+            } else if (inputJtm.value === '' || inputJtm.value === null) {
+                setNativeNgValue(inputJtm, '2');
+            }
+        }
+
+        const jtmShown = inputJtm ? inputJtm.value : targetJtm;
+        updateStatusText(\`\${prefix} Set JTM=\${jtmShown}, Sumatif=\${cfg.sumatif}, SAS=\${cfg.sas}...\`);
+        setNativeNgValue(inputSumatif, cfg.sumatif);
+        setNativeNgValue(inputSas, cfg.sas);
+
+        setTimeout(() => {
+            if (!formEl.checkValidity()) {
+                updateStatusText(\`\${prefix} Gagal: Ada kolom wajib kosong\`);
+                isProcessingForm = false;
+                setState('IDLE');
+                return;
+            }
+
+            const saveBtn = formEl.querySelector('button[type="submit"]');
+            if (!saveBtn) {
+                updateStatusText(\`\${prefix} Error: Tombol Simpan Bobot tidak ditemukan\`);
+                isProcessingForm = false;
+                setState('IDLE');
+                return;
+            }
+
+            saveBtn.scrollIntoView({ block: 'center' });
+            updateStatusText(\`\${prefix} Menyimpan JTM & bobot...\`);
+            activeBobotSaveBtn = saveBtn;
+            lastSavedStage = 'BOBOT';
+            bobotClickTime = Date.now();
+            waitVerifyStart = Date.now();
+            justSubmittedForm = true;
+            isProcessingForm = false;
+            saveBtn.click();
+        }, 250);
+    }
+
+    function parseExcelWorkbook(workbook) {
+        const sheetTp = workbook.Sheets['Setting_TPLM'] || workbook.Sheets[workbook.SheetNames[0]];
+        if (!sheetTp) throw new Error('Sheet Setting_TPLM tidak ditemukan');
+
+        const rowsTp = XLSX.utils.sheet_to_json(sheetTp, { defval: '' });
+        const sheetSas = workbook.Sheets['Setting_SAS'];
+        const rowsSas = sheetSas ? XLSX.utils.sheet_to_json(sheetSas, { defval: '' }) : [];
+        const sheetSiswa = workbook.Sheets['Nilai_Siswa'];
+        const rowsSiswa = sheetSiswa ? XLSX.utils.sheet_to_json(sheetSiswa, { defval: '' }) : [];
+
+        const siswaMap = {};
+        rowsSiswa.forEach(r => {
+            const dd = parseInt(r.Dropdown_Ke, 10) || 1;
+            const norm = normalizeKelas(r.Nama_Kelas);
+            if (!norm) return;
+
+            const key = \`\${dd}_\${norm}\`;
+            if (!siswaMap[key]) siswaMap[key] = [];
+
+            const scores = {};
+            Object.keys(r).forEach(col => {
+                const val = r[col];
+                if (val === '' || val === null || val === undefined) return;
+                const mTp = col.match(/^TP[_\\s-]*(\\d+)$/i);
+                if (mTp) {
+                    scores[String(mTp[1])] = String(val).trim();
+                } else if (/^(nilai[_\\s-]*)?sas$/i.test(col.trim())) {
+                    scores['SAS'] = String(val).trim();
+                }
+            });
+
+            siswaMap[key].push({
+                noUrut: parseInt(r.No_Urut, 10) || 0,
+                nisn: String(r.NISN || '').replace(/\\D/g, ''),
+                nama: String(r.Nama_Siswa || '').trim(),
+                scores
+            });
+        });
+
+        const planList = [];
+        const planIndexMap = {};
+
+        function ensureClassEntry(dd, rawKelas) {
+            const norm = normalizeKelas(rawKelas);
+            const key = \`\${dd}_\${norm}\`;
+            if (planIndexMap[key] === undefined) {
+                planIndexMap[key] = planList.length;
+                planList.push({
+                    dropdown: dd,
+                    label: rawKelas,
+                    normKelas: norm,
+                    daftarTpLm: [],
+                    sasConfig: { enabled: false, kktp: '78' },
+                    siswaList: siswaMap[key] || []
+                });
+            }
+            return planList[planIndexMap[key]];
+        }
+
+        rowsTp.forEach(r => {
+            const kelasTokens = splitTokens(r.Nama_Kelas);
+            const tpTokens = splitTokens(r.TP_LM_Ke).map(normalizeTpToken);
+            if (kelasTokens.length === 0 || tpTokens.length === 0) return;
+
+            const rawAksi = String(r.Aksi || 'Input').trim().toUpperCase();
+            const aksi = rawAksi === 'HAPUS' ? 'HAPUS' : 'INPUT';
+            const dd = parseInt(r.Dropdown_Ke, 10) || 1;
+
+            kelasTokens.forEach(rawKelas => {
+                const entry = ensureClassEntry(dd, rawKelas);
+                tpTokens.forEach(tpKe => {
+                    entry.daftarTpLm.push({
+                        aksi,
+                        tpKe,
+                        tpMateri: String(r.Ringkasan_Materi || \`Sumatif \${tpKe}\`).trim(),
+                        kktp: String(r.KKTP || '78').trim()
+                    });
+                });
+            });
+        });
+
+        rowsSas.forEach(r => {
+            const kelasTokens = splitTokens(r.Nama_Kelas);
+            if (kelasTokens.length === 0) return;
+            const aktifStr = String(r.Input_SAS ?? 'Ya').trim().toLowerCase();
+            const isAktif = !['tidak', 'no', '0', 'false', 'n'].includes(aktifStr);
+            if (!isAktif) return;
+
+            const dd = parseInt(r.Dropdown_Ke, 10) || 1;
+            kelasTokens.forEach(rawKelas => {
+                const entry = ensureClassEntry(dd, rawKelas);
+                entry.sasConfig = {
+                    enabled: true,
+                    kktp: String(r.KKTP || '78').trim()
+                };
+            });
+        });
+
+        if (planList.length === 0) {
+            throw new Error('Tidak ada kelas valid di Setting_TPLM maupun Setting_SAS');
+        }
+
+        return planList;
+    }
+
+    function lanjutKeKelasBerikutnya(plan, classIdx, currentKelas) {
+        const nextIdx = classIdx + 1;
+        if (nextIdx >= plan.length) {
+            setState('DONE');
+        } else {
+            const nextKelas = plan[nextIdx];
+            setClassIdx(nextIdx);
+            lastSavedStage = null;
+            activeSasSaveBtn = null;
+            activeBobotSaveBtn = null;
+            bobotReadyTicks = 0;
+            lastRowCount = 0;
+            stableTicks = 0;
+            tableWaitStart = 0;
+            hashBeforeSwitch = location.hash;
+            isSwitchingClass = true;
+            updateStatusText(\`\${currentKelas.label} selesai -> Pindah ke DD\${nextKelas.dropdown} \${nextKelas.label}...\`);
+        }
+    }
+
+    function startExecution(plan, mode = 'PLAN') {
+        if (!plan || plan.length === 0) {
+            updateStatusText('Muat file Excel terlebih dahulu!');
+            return;
+        }
+        const firstKelas = plan[0];
+        setActiveMode(mode);
+        setClassIdx(0);
+        clearProgressFlags();
+        activePaket = firstKelas?.daftarTpLm?.[0] || null;
+        lastActionKey = '';
+        lastActionTime = 0;
+        lastPopupClickTime = 0;
+        lastRowCount = 0;
+        stableTicks = 0;
+        tableWaitStart = 0;
+        bobotReadyTicks = 0;
+        isProcessingForm = false;
+        justSubmittedForm = false;
+        lastSavedStage = null;
+        sasClickTime = 0;
+        activeSasSaveBtn = null;
+        bobotClickTime = 0;
+        activeBobotSaveBtn = null;
+        waitVerifyStart = 0;
+        postProcessWaitUntil = 0;
+
+        if (firstKelas && location.hash.toLowerCase().includes('/kelas/') && !isCurrentClassActiveInSidebar(firstKelas)) {
+            isSwitchingClass = true;
+            hashBeforeSwitch = '';
+        } else {
+            isSwitchingClass = false;
+            hashBeforeSwitch = '';
+        }
+
+        setState('RUNNING');
+    }
+
+    setInterval(() => {
+        if (getState() !== 'RUNNING' || isProcessingForm) return;
+
+        if (handleOverlayDanPopup()) {
+            postProcessWaitUntil = Date.now() + 600;
+            return;
+        }
+
+        const mode = getActiveMode();
+        const hash = location.hash.toLowerCase();
+
+        if (mode === 'BOBOT') {
+            const bobotPlan = getBobotPlan();
+            const bobotIdx = getClassIdx();
+            if (bobotIdx >= bobotPlan.length) {
+                setState('DONE');
+                return;
+            }
+
+            const currentKelas = bobotPlan[bobotIdx];
+            const cfg = getBobotConfig();
+            const tagKelas = \`[\${bobotIdx + 1}/\${bobotPlan.length} | DD\${currentKelas.dropdown} \${currentKelas.label}]\`;
+
+            if (justSubmittedForm && lastSavedStage === 'BOBOT') {
+                const isBtnBusy = activeBobotSaveBtn && (
+                    activeBobotSaveBtn.disabled ||
+                    Boolean(activeBobotSaveBtn.querySelector('.fa-spin, .spinner-border'))
+                );
+                if (Date.now() - bobotClickTime < 1400 || isBtnBusy) {
+                    if (Date.now() - waitVerifyStart > 45000) {
+                        updateStatusText(\`Gagal: Simpan Bobot \${currentKelas.label} timeout\`);
+                        justSubmittedForm = false;
+                        setState('IDLE');
+                    } else {
+                        updateStatusText(\`\${tagKelas} Menyimpan JTM & bobot...\`);
+                    }
+                    return;
+                }
+
+                justSubmittedForm = false;
+                postProcessWaitUntil = Date.now() + 500;
+                lanjutKeKelasBerikutnya(bobotPlan, bobotIdx, currentKelas);
+                return;
+            }
+
+            if (Date.now() < postProcessWaitUntil) return;
+
+            if (isSwitchingClass) {
+                const hasLeftOldRoute = location.hash !== hashBeforeSwitch && !hash.includes('/bobot');
+                const alreadyOnTargetClass = hash.includes('/kelas/') && isCurrentClassActiveInSidebar(currentKelas) && !hash.includes('/bobot');
+                if (hasLeftOldRoute || alreadyOnTargetClass) {
+                    isSwitchingClass = false;
+                    bobotReadyTicks = 0;
+                    postProcessWaitUntil = Date.now() + 300;
+                    return;
+                }
+                pilihKelasDariDropdown(currentKelas);
+                return;
+            }
+
+            if (hash.includes('/bobot') && isCurrentClassActiveInSidebar(currentKelas)) {
+                const formEl = document.querySelector('form[ng-submit="savedataBobot()"]');
+                const inputSumatif = formEl?.querySelector('input[ng-model="bobot.bobotkelas[\\'harian\\']"]');
+                const inputSas = formEl?.querySelector('input[ng-model="bobot.bobotkelas[\\'paspat\\']"]');
+
+                if (!formEl || !isElementVisible(formEl) || !inputSumatif || !inputSas) {
+                    bobotReadyTicks = 0;
+                    updateStatusText(\`\${tagKelas} Memuat halaman Bobot...\`);
+                    return;
+                }
+
+                if (inputSumatif.value !== '' && inputSas.value !== '') {
+                    bobotReadyTicks++;
+                } else {
+                    bobotReadyTicks = 0;
+                }
+
+                if (bobotReadyTicks < 2) {
+                    updateStatusText(\`\${tagKelas} Membaca data awal...\`);
+                    return;
+                }
+
+                isiDanSimpanBobot(formEl, currentKelas, cfg);
+                return;
+            }
+
+            if (hash.includes('/kelas/') && isCurrentClassActiveInSidebar(currentKelas)) {
+                const linkBobot = Array.from(document.querySelectorAll('a[ui-sref*="kelas.bobot"]'))
+                    .find(el => isElementVisible(el));
+                if (linkBobot) {
+                    bobotReadyTicks = 0;
+                    smartClick(linkBobot, \`tab-bobot-\${currentKelas.dropdown}-\${currentKelas.normKelas}\`, \`\${tagKelas} Buka menu Bobot...\`);
+                } else {
+                    updateStatusText(\`\${tagKelas} Mencari menu Bobot...\`);
+                }
+                return;
+            }
+
+            pilihKelasDariDropdown(currentKelas);
+            return;
+        }
+
+        const plan = getPlan();
+        const classIdx = getClassIdx();
+        if (classIdx >= plan.length) {
+            setState('DONE');
+            return;
+        }
+        const currentKelas = plan[classIdx];
+        const classKey = \`\${currentKelas.dropdown}_\${currentKelas.normKelas}\`;
+        const tagKelas = \`[DD\${currentKelas.dropdown} | \${currentKelas.label}]\`;
+        const completedSas = getCompletedSas();
+        const scannedSumatif = getScannedSumatif();
+        const completedDeletes = getCompletedDeletes();
+
+        const sumatifDone = currentKelas.daftarTpLm.length === 0 || Boolean(scannedSumatif[classKey]);
+        const needSas = Boolean(currentKelas.sasConfig?.enabled) && !completedSas[classKey];
+
+        const modal = document.querySelector('.edit-modal');
+        const isModalVisible = isElementVisible(modal);
+
+        if (justSubmittedForm) {
+            if (isModalVisible) {
+                if (Date.now() - waitVerifyStart > 45000) {
+                    updateStatusText(\`Gagal: Form \${currentKelas.label} (\${lastSavedStage}) macet\`);
+                    justSubmittedForm = false;
+                    setState('IDLE');
+                }
+                return;
+            }
+
+            if (lastSavedStage === 'SAS') {
+                const isBtnBusy = activeSasSaveBtn && (
+                    activeSasSaveBtn.disabled ||
+                    Boolean(activeSasSaveBtn.querySelector('.fa-spin, .spinner-border'))
+                );
+                if (Date.now() - sasClickTime < 1800 || isBtnBusy) {
+                    if (Date.now() - waitVerifyStart > 45000) {
+                        updateStatusText(\`Gagal: Simpan SAS \${currentKelas.label} timeout\`);
+                        justSubmittedForm = false;
+                        setState('IDLE');
+                    } else {
+                        updateStatusText(\`\${tagKelas} Menyimpan SAS ke server...\`);
+                    }
+                    return;
+                }
+
+                justSubmittedForm = false;
+                markSasCompleted(classKey);
+                postProcessWaitUntil = Date.now() + 600;
+                lanjutKeKelasBerikutnya(plan, classIdx, currentKelas);
+                return;
+            }
+
+            justSubmittedForm = false;
+            postProcessWaitUntil = Date.now() + 500;
+        }
+
+        if (Date.now() < postProcessWaitUntil) return;
+
+        if (isSwitchingClass) {
+            const hasLeftOldRoute = location.hash !== hashBeforeSwitch && !hash.includes('/sumatif') && !hash.includes('/sas') && !hash.includes('/pas');
+            const alreadyOnTargetClass = hash.includes('/kelas/') && isCurrentClassActiveInSidebar(currentKelas) && !hash.includes('/sumatif') && !hash.includes('/sas') && !hash.includes('/pas');
+            if (hasLeftOldRoute || alreadyOnTargetClass) {
+                isSwitchingClass = false;
+                postProcessWaitUntil = Date.now() + 300;
+                return;
+            }
+            pilihKelasDariDropdown(currentKelas);
+            return;
+        }
+
+        if (hash.includes('/sas') || hash.includes('/pas')) {
+            if (!needSas) {
+                lanjutKeKelasBerikutnya(plan, classIdx, currentKelas);
+                return;
+            }
+
+            const container = isModalVisible ? modal : document;
+            const studentInputs = Array.from(container.querySelectorAll('tbody tr')).filter(tr =>
+                !tr.querySelector('.dataTables_empty') &&
+                tr.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([disabled])')
+            );
+
+            if (studentInputs.length > 0 && studentInputs.length === lastRowCount) {
+                stableTicks++;
+            } else {
+                lastRowCount = studentInputs.length;
+                stableTicks = 0;
+            }
+
+            if (stableTicks < 2) {
+                updateStatusText(\`\${tagKelas} Memuat tabel SAS (\${studentInputs.length} siswa)...\`);
+                return;
+            }
+
+            isiDanSimpanSas(container, currentKelas);
+            return;
+        }
+
+        if (isModalVisible && hash.includes('/sumatif')) {
+            const nilaiInputs = modal.querySelectorAll('input[ng-model="knilai.tambahharian[tr.siswa_id]"]');
+            if (nilaiInputs.length > 0 && nilaiInputs.length === lastRowCount) {
+                stableTicks++;
+            } else {
+                lastRowCount = nilaiInputs.length;
+                stableTicks = 0;
+            }
+
+            if (stableTicks < 1) {
+                updateStatusText(\`\${tagKelas} Memuat baris (\${nilaiInputs.length})...\`);
+                return;
+            }
+
+            isiDanSimpanModalSumatif(modal, currentKelas);
+            return;
+        } else if (!hash.includes('/sas') && !hash.includes('/pas')) {
+            lastRowCount = 0;
+            stableTicks = 0;
+        }
+
+        if (hash.includes('/sumatif')) {
+            const btnTambah = document.querySelector('button[ng-click="tambahharian()"]');
+            if (!btnTambah || !isElementVisible(btnTambah)) return;
+
+            const daftarTersimpan = getDaftarTpTersimpan();
+            if (daftarTersimpan === null) {
+                updateStatusText(\`\${tagKelas} Scan tabel Sumatif...\`);
+                return;
+            }
+
+            if (lastSavedStage && lastSavedStage.startsWith('TP:')) {
+                const expectedTp = lastSavedStage.split(':')[1];
+                if (!isTpSudahAda(daftarTersimpan, expectedTp)) {
+                    if (Date.now() - waitVerifyStart > 45000) {
+                        updateStatusText(\`Gagal: TP \${expectedTp} di \${currentKelas.label} belum muncul\`);
+                        setState('IDLE');
+                    } else {
+                        updateStatusText(\`\${tagKelas} Verifikasi TP/LM \${expectedTp}...\`);
+                    }
+                    return;
+                }
+            }
+
+            if (lastSavedStage && lastSavedStage.startsWith('DEL:')) {
+                const deletedTp = lastSavedStage.split(':')[1];
+                if (isTpSudahAda(daftarTersimpan, deletedTp)) {
+                    if (Date.now() - waitVerifyStart > 45000) {
+                        updateStatusText(\`Gagal: TP \${deletedTp} di \${currentKelas.label} belum terhapus\`);
+                        setState('IDLE');
+                    } else {
+                        updateStatusText(\`\${tagKelas} Verifikasi hapus TP \${deletedTp}...\`);
+                    }
+                    return;
+                }
+                markDeleteCompleted(\`\${classKey}:\${deletedTp}\`);
+                lastSavedStage = null;
+            }
+
+            let targetTpToDelete = null;
+            for (const item of currentKelas.daftarTpLm) {
+                if (item.aksi !== 'HAPUS') continue;
+                const normTarget = normalizeTpToken(item.tpKe);
+
+                if (normTarget === 'SEMUA') {
+                    if (daftarTersimpan.length > 0) {
+                        targetTpToDelete = daftarTersimpan[0];
+                        break;
+                    }
+                } else {
+                    const delKey = \`\${classKey}:\${normTarget}\`;
+                    if (completedDeletes[delKey]) continue;
+                    if (!isTpSudahAda(daftarTersimpan, normTarget)) {
+                        markDeleteCompleted(delKey);
+                        continue;
+                    }
+                    targetTpToDelete = normTarget;
+                    break;
+                }
+            }
+
+            if (targetTpToDelete !== null) {
+                const ok = klikHapusTpDiTabel(targetTpToDelete, currentKelas);
+                if (!ok) setState('IDLE');
+                return;
+            }
+
+            const nextInput = currentKelas.daftarTpLm.find(item =>
+                item.aksi !== 'HAPUS' && !isTpSudahAda(daftarTersimpan, item.tpKe)
+            );
+
+            if (nextInput) {
+                activePaket = nextInput;
+                smartClick(btnTambah, \`tambah-\${classKey}-\${nextInput.tpKe}\`, \`\${tagKelas} Buka form TP/LM \${nextInput.tpKe}...\`);
+            } else {
+                markSumatifScanned(classKey);
+
+                if (needSas) {
+                    const linkPenilaian = Array.from(document.querySelectorAll('a[ui-sref*="kelas.penilaian"]'))
+                        .find(el => isElementVisible(el));
+                    if (linkPenilaian) {
+                        smartClick(linkPenilaian, \`back-penilaian-\${classKey}\`, \`\${tagKelas} Sumatif selesai -> Ke Penilaian (SAS)...\`);
+                    } else {
+                        updateStatusText(\`\${tagKelas} Mencari tab Penilaian...\`);
+                    }
+                } else {
+                    lanjutKeKelasBerikutnya(plan, classIdx, currentKelas);
+                }
+            }
+            return;
+        }
+
+        if (hash.includes('/penilaian')) {
+            if (!sumatifDone) {
+                const linkSumatif =
+                    Array.from(document.querySelectorAll('a[ui-sref*="sumatif"], a[href*="/sumatif"]')).find(el => isElementVisible(el)) ||
+                    Array.from(document.querySelectorAll('a, button, [ng-click], .card, .small-box, .info-box')).find(el => {
+                        if (!isElementVisible(el)) return false;
+                        const txt = el.innerText.replace(/\\s+/g, ' ').trim();
+                        return /\\bsumatif\\b/i.test(txt) && !/akhir\\s*semester|\\bsas\\b/i.test(txt);
+                    });
+
+                if (linkSumatif) {
+                    smartClick(linkSumatif, \`menu-sumatif-\${classKey}\`, \`\${tagKelas} Buka Sumatif...\`);
+                }
+                return;
+            }
+
+            if (needSas) {
+                const linkSas =
+                    Array.from(document.querySelectorAll('a[ui-sref*="sas"], a[ui-sref*="pas"], a[href*="/sas"], a[href*="/pas"]')).find(el => isElementVisible(el)) ||
+                    Array.from(document.querySelectorAll('a, button, [ng-click], .card, .small-box, .info-box')).find(el => {
+                        if (!isElementVisible(el)) return false;
+                        const txt = el.innerText.replace(/\\s+/g, ' ').trim();
+                        return /akhir\\s*semester|\\bsas\\b|\\bpas\\b/i.test(txt);
+                    });
+
+                if (linkSas) {
+                    smartClick(linkSas, \`menu-sas-\${classKey}\`, \`\${tagKelas} Buka SAS...\`);
+                } else {
+                    updateStatusText(\`\${tagKelas} Mencari menu SAS...\`);
+                }
+                return;
+            }
+
+            lanjutKeKelasBerikutnya(plan, classIdx, currentKelas);
+            return;
+        }
+
+        if (hash.includes('/kelas/')) {
+            if (sumatifDone && !needSas) {
+                lanjutKeKelasBerikutnya(plan, classIdx, currentKelas);
+                return;
+            }
+
+            const linkPenilaian = Array.from(document.querySelectorAll('a[ui-sref*="kelas.penilaian"]'))
+                .find(el => isElementVisible(el));
+            if (linkPenilaian) {
+                smartClick(linkPenilaian, \`tab-penilaian-\${classKey}\`, \`\${tagKelas} Buka Penilaian...\`);
+            }
+            return;
+        }
+
+        pilihKelasDariDropdown(currentKelas);
+    }, 250);
+
+    const savedCfg = getBobotConfig();
+    const savedDelCfg = getSavedDelConfig();
+    const savedCheckedSet = new Set(getSavedDelChecked());
+
+    const buildChecklistHtml = (kelasList) => kelasList.map(k => {
+        const checkedAttr = savedCheckedSet.has(k) ? 'checked' : '';
+        return \`
+            <label style="display:flex;align-items:center;gap:3px;background:#0f172a;border:1px solid #334155;border-radius:4px;padding:2px 4px;cursor:pointer;font-size:10.5px;color:#e2e8f0;user-select:none;">
+                <input type="checkbox" class="rdm-del-chk" value="\${k}" \${checkedAttr} style="margin:0;cursor:pointer;accent-color:#dc2626;" />
+                <span>\${k}</span>
+            </label>
+        \`;
+    }).join('');
+
+    const panel = document.createElement('div');
+    panel.id = 'rdm-auto-panel';
+    panel.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#1e293b;color:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.35);font-family:sans-serif;font-size:12px;width:316px;';
+    panel.innerHTML = \`
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-weight:bold;">⚡ RDM Automation v3.6</span>
+            <button id="rdm-btn-stop" title="Hentikan & Reset Proses" style="background:#475569;color:#fff;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;">⏹ Reset</button>
+        </div>
+
+        <div style="display:flex;gap:4px;background:#0f172a;padding:3px;border-radius:6px;margin-bottom:7px;">
+            <button id="rdm-tab-nilai" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">📊 Input & Hapus</button>
+            <button id="rdm-tab-bobot" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">⚖️ Ubah Bobot</button>
+        </div>
+
+        <div id="rdm-auto-status" style="margin-bottom:7px;color:#cbd5e1;min-height:16px;font-size:11.5px;">Status: Siap</div>
+
+        <div id="rdm-view-nilai">
+            <div id="rdm-excel-info" style="font-size:11px;color:#93c5fd;margin-bottom:6px;">Belum ada file Excel dimuat</div>
+            <input type="file" id="rdm-file-input" accept=".xlsx,.xls" style="display:none;" />
+            <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <button id="rdm-btn-excel" style="flex:1;background:#2563eb;color:#fff;border:none;padding:6px 9px;border-radius:4px;cursor:pointer;font-weight:bold;">📂 Muat Excel</button>
+                <button id="rdm-btn-start" style="flex:1;background:#16a34a;color:#fff;border:none;padding:6px 10px;border-radius:4px;cursor:pointer;font-weight:bold;">▶ Mulai Input</button>
+            </div>
+
+            <div style="border-top:1px solid #334155;padding-top:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                    <span style="font-size:11px;font-weight:bold;color:#fca5a5;">🗑️ Batch Delete TP/LM</span>
+                    <span id="rdm-del-count" style="font-size:10px;color:#94a3b8;">0 kelas dipilih</span>
+                </div>
+
+                <div style="display:flex;gap:3px;margin-bottom:5px;">
+                    <button id="rdm-chk-all7" type="button" style="flex:1;background:#334155;color:#e2e8f0;border:none;padding:3px 4px;border-radius:3px;cursor:pointer;font-size:10px;">7A-7L</button>
+                    <button id="rdm-chk-all8" type="button" style="flex:1;background:#334155;color:#e2e8f0;border:none;padding:3px 4px;border-radius:3px;cursor:pointer;font-size:10px;">8A-8L</button>
+                    <button id="rdm-chk-all" type="button" style="flex:1;background:#334155;color:#e2e8f0;border:none;padding:3px 4px;border-radius:3px;cursor:pointer;font-size:10px;">Semua</button>
+                    <button id="rdm-chk-none" type="button" style="flex:1;background:#334155;color:#fca5a5;border:none;padding:3px 4px;border-radius:3px;cursor:pointer;font-size:10px;">Clear</button>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(6, 1fr);gap:3px;margin-bottom:4px;">
+                    \${buildChecklistHtml(KELAS_7_LIST)}
+                </div>
+                <div style="display:grid;grid-template-columns:repeat(6, 1fr);gap:3px;margin-bottom:6px;">
+                    \${buildChecklistHtml(KELAS_8_LIST)}
+                </div>
+
+                <div style="display:flex;gap:4px;margin-bottom:5px;">
+                    <div style="width:74px;">
+                        <input id="rdm-del-dd" type="text" value="\${savedDelCfg.dd}" placeholder="AUTO" title="AUTO (deteksi otomatis dari sidebar) atau isi nomor dropdown (misal: 1 atau 2)" style="width:100%;box-sizing:border-box;padding:4px 5px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#93c5fd;font-size:11px;text-align:center;font-weight:bold;" />
+                    </div>
+                    <div style="flex:1;">
+                        <input id="rdm-del-tp" type="text" value="\${savedDelCfg.tp}" placeholder="TP/LM: 1, 2 atau SEMUA" title="Nomor TP/LM yang dihapus (misal: 1, 2 atau SEMUA)" style="width:100%;box-sizing:border-box;padding:4px 6px;border-radius:4px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:11px;" />
+                    </div>
+                </div>
+                <button id="rdm-btn-del-run" style="width:100%;background:#dc2626;color:#fff;border:none;padding:6px 8px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px;">🗑️ Jalankan Batch Delete</button>
+            </div>
+        </div>
+
+        <div id="rdm-view-bobot" style="display:none;">
+            <div style="background:#0f172a;border:1px solid #334155;border-radius:6px;padding:8px;margin-bottom:7px;">
+                <div style="font-size:11px;font-weight:bold;color:#c4b5fd;margin-bottom:6px;">Pengaturan JTM & Bobot Nilai</div>
+                <div style="display:flex;gap:6px;margin-bottom:6px;">
+                    <div style="flex:1;">
+                        <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">JTM / Minggu</label>
+                        <input id="rdm-bobot-jtm" type="text" value="\${savedCfg.jtm}" placeholder="2 atau 2, 3" title="Isi 1 angka untuk semua atau pisahkan koma per dropdown (misal: 2, 3)" style="width:100%;box-sizing:border-box;padding:4px 5px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;font-weight:bold;text-align:center;" />
+                    </div>
+                    <div style="flex:1;">
+                        <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Bobot Sumatif</label>
+                        <input id="rdm-bobot-sumatif" type="number" min="0" max="100" value="\${savedCfg.sumatif}" style="width:100%;box-sizing:border-box;padding:4px 5px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;font-weight:bold;text-align:center;" />
+                    </div>
+                    <div style="flex:1;">
+                        <label style="display:block;font-size:10px;color:#94a3b8;margin-bottom:2px;">Bobot SAS</label>
+                        <input id="rdm-bobot-sas" type="number" min="0" max="100" value="\${savedCfg.sas}" style="width:100%;box-sizing:border-box;padding:4px 5px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:12px;font-weight:bold;text-align:center;" />
+                    </div>
+                </div>
+                <div id="rdm-bobot-preview" style="font-size:11px;color:#a7f3d0;margin-bottom:6px;">Proporsi: Sumatif 57% | SAS 43%</div>
+                <div>
+                    <label style="display:block;font-size:10.5px;color:#94a3b8;margin-bottom:2px;">Target Kelas (SEMUA atau pisahkan koma)</label>
+                    <input id="rdm-bobot-target" type="text" value="\${savedCfg.target}" placeholder="SEMUA atau VII.A, VIII.A" style="width:100%;box-sizing:border-box;padding:4px 6px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:11px;" />
+                </div>
+            </div>
+            <button id="rdm-btn-bobot-run" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:7px 10px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11.5px;">⚖️ Jalankan Ubah JTM & Bobot</button>
+        </div>
+    \`;
+    document.body.appendChild(panel);
+
+    function syncDelChecklistState() {
+        const checkboxes = Array.from(panel.querySelectorAll('.rdm-del-chk'));
+        const checkedVals = checkboxes.filter(cb => cb.checked).map(cb => cb.value);
+        sessionStorage.setItem(DEL_CHECKED_KEY, JSON.stringify(checkedVals));
+        const countEl = document.getElementById('rdm-del-count');
+        if (countEl) countEl.innerText = \`\${checkedVals.length} kelas dipilih\`;
+        return checkedVals;
+    }
+
+    function toggleChecklistGroup(targetList) {
+        const checkboxes = Array.from(panel.querySelectorAll('.rdm-del-chk'))
+            .filter(cb => targetList.includes(cb.value));
+        const allChecked = checkboxes.every(cb => cb.checked);
+        checkboxes.forEach(cb => {
+            cb.checked = !allChecked;
+        });
+        syncDelChecklistState();
+    }
+
+    panel.querySelectorAll('.rdm-del-chk').forEach(cb => {
+        cb.onchange = syncDelChecklistState;
+    });
+
+    document.getElementById('rdm-chk-all7').onclick = () => toggleChecklistGroup(KELAS_7_LIST);
+    document.getElementById('rdm-chk-all8').onclick = () => toggleChecklistGroup(KELAS_8_LIST);
+    document.getElementById('rdm-chk-all').onclick = () => {
+        panel.querySelectorAll('.rdm-del-chk').forEach(cb => { cb.checked = true; });
+        syncDelChecklistState();
+    };
+    document.getElementById('rdm-chk-none').onclick = () => {
+        panel.querySelectorAll('.rdm-del-chk').forEach(cb => { cb.checked = false; });
+        syncDelChecklistState();
+    };
+
+    function updateStatusText(msg) {
+        const el = document.getElementById('rdm-auto-status');
+        if (el) el.innerText = msg;
+    }
+
+    function updateBobotPreview() {
+        const s = parseFloat(document.getElementById('rdm-bobot-sumatif')?.value) || 0;
+        const a = parseFloat(document.getElementById('rdm-bobot-sas')?.value) || 0;
+        const total = s + a;
+        const pSum = total > 0 ? Math.round((100 * s) / total) : 0;
+        const pSas = total > 0 ? Math.round((100 * a) / total) : 0;
+        const el = document.getElementById('rdm-bobot-preview');
+        if (el) el.innerText = \`Proporsi: Sumatif \${pSum}% | SAS \${pSas}%\`;
+    }
+
+    function applyTabVisibility() {
+        const tab = getActiveTab();
+        const viewNilai = document.getElementById('rdm-view-nilai');
+        const viewBobot = document.getElementById('rdm-view-bobot');
+        const btnTabNilai = document.getElementById('rdm-tab-nilai');
+        const btnTabBobot = document.getElementById('rdm-tab-bobot');
+
+        if (!viewNilai || !viewBobot) return;
+
+        if (tab === 'BOBOT') {
+            viewNilai.style.display = 'none';
+            viewBobot.style.display = 'block';
+            btnTabBobot.style.background = '#7c3aed';
+            btnTabBobot.style.color = '#fff';
+            btnTabNilai.style.background = 'transparent';
+            btnTabNilai.style.color = '#94a3b8';
+            updateBobotPreview();
+        } else {
+            viewNilai.style.display = 'block';
+            viewBobot.style.display = 'none';
+            btnTabNilai.style.background = '#2563eb';
+            btnTabNilai.style.color = '#fff';
+            btnTabBobot.style.background = 'transparent';
+            btnTabBobot.style.color = '#94a3b8';
+        }
+    }
+
+    function updateExcelInfo() {
+        const el = document.getElementById('rdm-excel-info');
+        if (!el) return;
+        const plan = getPlan();
+        if (plan.length === 0) {
+            el.innerText = 'Belum ada file Excel dimuat (Nilai_Siswa)';
+            el.style.color = '#93c5fd';
+        } else {
+            const totalInput = plan.reduce((acc, k) => acc + k.daftarTpLm.filter(t => t.aksi !== 'HAPUS').length, 0);
+            const totalHapus = plan.reduce((acc, k) => acc + k.daftarTpLm.filter(t => t.aksi === 'HAPUS').length, 0);
+            const totalSas = plan.filter(k => k.sasConfig?.enabled).length;
+            const totalSiswa = plan.reduce((acc, k) => acc + (k.siswaList?.length || 0), 0);
+            el.innerText = \`Excel: \${plan.length} kls | \${totalSiswa} siswa (\${totalInput} TP, \${totalHapus} del, \${totalSas} SAS)\`;
+            el.style.color = '#86efac';
+        }
+    }
+
+    function updatePanelUI() {
+        applyTabVisibility();
+        updateExcelInfo();
+        syncDelChecklistState();
+        const st = getState();
+        const mode = getActiveMode();
+        if (st === 'IDLE') updateStatusText('Status: Siap');
+        if (st === 'RUNNING') updateStatusText(mode === 'BOBOT' ? 'Status: Mengubah JTM & bobot...' : 'Status: Berjalan otomatis...');
+        if (st === 'DONE') updateStatusText(mode === 'BOBOT' ? 'Status: JTM & bobot semua kelas selesai ✔' : 'Status: Semua tugas selesai ✔');
+    }
+
+    document.getElementById('rdm-tab-nilai').onclick = () => setActiveTab('NILAI');
+    document.getElementById('rdm-tab-bobot').onclick = () => setActiveTab('BOBOT');
+    document.getElementById('rdm-bobot-sumatif').oninput = updateBobotPreview;
+    document.getElementById('rdm-bobot-sas').oninput = updateBobotPreview;
+
+    document.getElementById('rdm-btn-excel').onclick = () => {
+        if (typeof XLSX === 'undefined') {
+            updateStatusText('Error: Library Excel belum termuat');
+            return;
+        }
+        const fileInput = document.getElementById('rdm-file-input');
+        fileInput.value = '';
+        fileInput.click();
+    };
+
+    document.getElementById('rdm-file-input').onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+            try {
+                const data = new Uint8Array(evt.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const parsedPlan = parseExcelWorkbook(workbook);
+
+                sessionStorage.setItem(EXCEL_DATA_KEY, JSON.stringify(parsedPlan));
+                setClassIdx(0);
+                clearProgressFlags();
+                activePaket = parsedPlan[0]?.daftarTpLm[0] || null;
+                updateExcelInfo();
+                updateStatusText(\`Berhasil muat: \${file.name}\`);
+            } catch (err) {
+                console.error('[RDM Excel Parse Error]', err);
+                updateStatusText(\`Gagal baca Excel: \${err.message}\`);
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    document.getElementById('rdm-btn-start').onclick = () => {
+        startExecution(getPlan(), 'PLAN');
+    };
+
+    document.getElementById('rdm-btn-del-run').onclick = () => {
+        const checkedNorms = syncDelChecklistState();
+        const ddRaw = String(document.getElementById('rdm-del-dd').value || 'AUTO').trim();
+        const tpRaw = String(document.getElementById('rdm-del-tp').value || '').trim();
+        const rawTpList = splitTokens(tpRaw)
+            .map(normalizeTpToken)
+            .filter(Boolean);
+
+        if (checkedNorms.length === 0) {
+            updateStatusText('Centang minimal 1 kelas dulu');
+            return;
+        }
+
+        if (rawTpList.length === 0) {
+            updateStatusText('Isi nomor TP/LM (misal: 1, 2 atau SEMUA)');
+            return;
+        }
+
+        sessionStorage.setItem(DEL_CFG_KEY, JSON.stringify({ dd: ddRaw || 'AUTO', tp: tpRaw }));
+
+        const isAutoDd = !ddRaw || /^(auto|\\*|semua)$/i.test(ddRaw);
+        const deletePlan = [];
+
+        if (isAutoDd) {
+            const allSidebarClasses = scanAllSidebarClasses();
+            if (allSidebarClasses.length === 0) {
+                updateStatusText('Gagal: Daftar kelas di sidebar belum termuat');
+                return;
+            }
+
+            const matchedSidebar = allSidebarClasses.filter(c => checkedNorms.includes(c.normKelas));
+            if (matchedSidebar.length === 0) {
+                updateStatusText('Kelas yang dicentang tidak ada di sidebar');
+                return;
+            }
+
+            matchedSidebar.forEach(c => {
+                deletePlan.push({
+                    dropdown: c.dropdown,
+                    label: c.label,
+                    normKelas: c.normKelas,
+                    daftarTpLm: rawTpList.map(tp => ({ aksi: 'HAPUS', tpKe: tp })),
+                    sasConfig: { enabled: false },
+                    siswaList: []
+                });
+            });
+        } else {
+            const ddTokens = splitTokens(ddRaw)
+                .map(n => parseInt(n, 10))
+                .filter(n => !Number.isNaN(n) && n > 0);
+            const dropdowns = ddTokens.length > 0 ? ddTokens : [1];
+
+            dropdowns.forEach(dd => {
+                checkedNorms.forEach(norm => {
+                    deletePlan.push({
+                        dropdown: dd,
+                        label: formatDisplayKelas(norm),
+                        normKelas: norm,
+                        daftarTpLm: rawTpList.map(tp => ({ aksi: 'HAPUS', tpKe: tp })),
+                        sasConfig: { enabled: false },
+                        siswaList: []
+                    });
+                });
+            });
+        }
+
+        sessionStorage.setItem(EXCEL_DATA_KEY, JSON.stringify(deletePlan));
+        updateExcelInfo();
+        startExecution(deletePlan, 'PLAN');
+    };
+
+    document.getElementById('rdm-btn-bobot-run').onclick = () => {
+        const jtmVal = String(document.getElementById('rdm-bobot-jtm').value ?? '').trim();
+        const sumatifVal = String(document.getElementById('rdm-bobot-sumatif').value ?? '').trim();
+        const sasVal = String(document.getElementById('rdm-bobot-sas').value ?? '').trim();
+        const targetRaw = String(document.getElementById('rdm-bobot-target').value || 'SEMUA').trim();
+
+        if (sumatifVal === '' || sasVal === '') {
+            updateStatusText('Isi bobot Sumatif dan SAS terlebih dahulu');
+            return;
+        }
+
+        const allSidebarClasses = scanAllSidebarClasses();
+        if (allSidebarClasses.length === 0) {
+            updateStatusText('Gagal: Daftar kelas di sidebar belum termuat');
+            return;
+        }
+
+        const isAll = /^(semua|all|\\*)$/i.test(targetRaw);
+        let selectedClasses = allSidebarClasses;
+
+        if (!isAll) {
+            const targetNorms = splitTokens(targetRaw).map(normalizeKelas).filter(Boolean);
+            selectedClasses = allSidebarClasses.filter(c => targetNorms.includes(c.normKelas));
+        }
+
+        if (selectedClasses.length === 0) {
+            updateStatusText(\`Kelas "\${targetRaw}" tidak ditemukan di sidebar\`);
+            return;
+        }
+
+        const cfg = { jtm: jtmVal, sumatif: sumatifVal, sas: sasVal, target: targetRaw || 'SEMUA' };
+        sessionStorage.setItem(BOBOT_CFG_KEY, JSON.stringify(cfg));
+        sessionStorage.setItem(BOBOT_PLAN_KEY, JSON.stringify(selectedClasses));
+        startExecution(selectedClasses, 'BOBOT');
+    };
+
+    document.getElementById('rdm-btn-stop').onclick = () => {
+        setClassIdx(0);
+        clearProgressFlags();
+        isProcessingForm = false;
+        justSubmittedForm = false;
+        lastSavedStage = null;
+        sasClickTime = 0;
+        activeSasSaveBtn = null;
+        bobotClickTime = 0;
+        activeBobotSaveBtn = null;
+        bobotReadyTicks = 0;
+        postProcessWaitUntil = 0;
+        isSwitchingClass = false;
+        setState('IDLE');
+    };
+
+    updatePanelUI();
+})();`;
+
+        // ---------------------------------------------------------------------
+        // 2. TOAST NOTIFICATION & NAVIGASI TAB
+        // ---------------------------------------------------------------------
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-600 text-white border-rose-500'
+                : 'bg-slate-900 text-white border-emerald-500/50';
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl border text-xs font-semibold flex items-center gap-2 transition-all duration-300 ${colors}`;
+            toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-6px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            const activeSection = document.getElementById(`section-${tabName}`);
+            if (activeSection) activeSection.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+                btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-sm');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+            });
+
+            const activeBtn = document.getElementById(`nav-tab-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+                activeBtn.classList.add('bg-indigo-600', 'text-white', 'shadow-sm');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 3. TAB 1: COPY & DOWNLOAD USERSCRIPT
+        // ---------------------------------------------------------------------
+        function copyUserScript() {
+            const textarea = document.createElement('textarea');
+            textarea.value = USERSCRIPT_V36_CODE;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Kode UserScript v3.6 berhasil disalin ke clipboard!');
+            } catch (err) {
+                showToast('Gagal menyalin otomatis. Silakan blok manual.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function downloadUserScript() {
+            try {
+                const blob = new Blob([USERSCRIPT_V36_CODE], { type: 'text/javascript;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'RDM_Auto_v3.6.user.js';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('File RDM_Auto_v3.6.user.js berhasil diunduh!');
+            } catch (err) {
+                showToast('Gagal mengunduh file script: ' + err.message, 'error');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. TAB 2: EXCEL BUILDER STATE & RENDERING
+        // ---------------------------------------------------------------------
+        let tplmRows = [
+            { Dropdown_Ke: 1, Aksi: 'Input', Nama_Kelas: 'VII.A, VII.B, VII.C', TP_LM_Ke: '1', Ringkasan_Materi: 'Berpikir Komputasional', KKTP: '78' },
+            { Dropdown_Ke: 1, Aksi: 'Input', Nama_Kelas: 'VII.A, VII.B, VII.C', TP_LM_Ke: '2', Ringkasan_Materi: 'Teknologi Informasi dan Komunikasi', KKTP: '78' }
+        ];
+
+        let sasRows = [
+            { Dropdown_Ke: 1, Nama_Kelas: 'VII.A, VII.B, VII.C', Input_SAS: 'Ya', KKTP: '78' }
+        ];
+
+        let siswaRows = [
+            { Dropdown_Ke: 1, Nama_Kelas: 'VII.A', No_Urut: 1, NISN: '0123456789', Nama_Siswa: 'Contoh Siswa 1', TP_1: '85', TP_2: '88', TP_3: '', TP_4: '', SAS: '87' },
+            { Dropdown_Ke: 1, Nama_Kelas: 'VII.A', No_Urut: 2, NISN: '0123456790', Nama_Siswa: 'Contoh Siswa 2', TP_1: '90', TP_2: '92', TP_3: '', TP_4: '', SAS: '91' }
+        ];
+
+        function escapeAttr(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function renderTplmTable() {
+            const tbody = document.getElementById('tbody-tplm');
+            if (tplmRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada baris Setting_TPLM. Klik "+ Tambah Baris TP/LM".</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = tplmRows.map((row, idx) => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="p-2">
+                        <input type="number" min="1" value="${escapeAttr(row.Dropdown_Ke)}" onchange="tplmRows[${idx}].Dropdown_Ke = this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-center font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2">
+                        <select onchange="tplmRows[${idx}].Aksi = this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 bg-white font-semibold ${row.Aksi === 'Hapus' ? 'text-rose-600' : 'text-emerald-700'} focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="Input" ${row.Aksi === 'Input' ? 'selected' : ''}>Input</option>
+                            <option value="Hapus" ${row.Aksi === 'Hapus' ? 'selected' : ''}>Hapus</option>
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <div class="flex items-center gap-1">
+                            <input type="text" value="${escapeAttr(row.Nama_Kelas)}" onchange="tplmRows[${idx}].Nama_Kelas = this.value" placeholder="VII.A, VII.B" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                            <button type="button" onclick="openKelasPicker('tplm', ${idx})" title="Pilih Cepat Kelas VII.A-VIII.L" class="shrink-0 px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px]">Pilih</button>
+                        </div>
+                    </td>
+                    <td class="p-2">
+                        <input type="text" value="${escapeAttr(row.TP_LM_Ke)}" onchange="tplmRows[${idx}].TP_LM_Ke = this.value" placeholder="1 atau 1, 2" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-center font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2">
+                        <input type="text" value="${escapeAttr(row.Ringkasan_Materi)}" onchange="tplmRows[${idx}].Ringkasan_Materi = this.value" placeholder="Ringkasan materi TP/LM" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2">
+                        <input type="number" min="0" max="100" value="${escapeAttr(row.KKTP)}" onchange="tplmRows[${idx}].KKTP = this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-center font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2 text-center">
+                        <button type="button" onclick="removeTplmRow(${idx})" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Hapus baris">
+                            <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function addTplmRow() {
+            const nextTp = String(tplmRows.length + 1);
+            tplmRows.push({ Dropdown_Ke: 1, Aksi: 'Input', Nama_Kelas: 'VII.A, VII.B, VII.C', TP_LM_Ke: nextTp, Ringkasan_Materi: `Materi Sumatif ${nextTp}`, KKTP: '78' });
+            renderTplmTable();
+        }
+
+        function removeTplmRow(idx) {
+            tplmRows.splice(idx, 1);
+            renderTplmTable();
+        }
+
+        function renderSasTable() {
+            const tbody = document.getElementById('tbody-sas');
+            if (sasRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400">Belum ada baris Setting_SAS. Klik "+ Tambah Baris SAS".</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = sasRows.map((row, idx) => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="p-2">
+                        <input type="number" min="1" value="${escapeAttr(row.Dropdown_Ke)}" onchange="sasRows[${idx}].Dropdown_Ke = this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-center font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2">
+                        <div class="flex items-center gap-1.5">
+                            <input type="text" value="${escapeAttr(row.Nama_Kelas)}" onchange="sasRows[${idx}].Nama_Kelas = this.value" placeholder="VII.A, VII.B, VII.C" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                            <button type="button" onclick="openKelasPicker('sas', ${idx})" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]">Pilih</button>
+                        </div>
+                    </td>
+                    <td class="p-2">
+                        <select onchange="sasRows[${idx}].Input_SAS = this.value" class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="Ya" ${row.Input_SAS === 'Ya' ? 'selected' : ''}>Ya</option>
+                            <option value="Tidak" ${row.Input_SAS === 'Tidak' ? 'selected' : ''}>Tidak</option>
+                        </select>
+                    </td>
+                    <td class="p-2">
+                        <input type="number" min="0" max="100" value="${escapeAttr(row.KKTP)}" onchange="sasRows[${idx}].KKTP = this.value" class="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-center font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                    </td>
+                    <td class="p-2 text-center">
+                        <button type="button" onclick="removeSasRow(${idx})" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition" title="Hapus baris">
+                            <svg class="w-4 h-4 mx-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function addSasRow() {
+            sasRows.push({ Dropdown_Ke: 1, Nama_Kelas: 'VII.A, VII.B, VII.C', Input_SAS: 'Ya', KKTP: '78' });
+            renderSasTable();
+        }
+
+        function removeSasRow(idx) {
+            sasRows.splice(idx, 1);
+            renderSasTable();
+        }
+
+        function renderSiswaTable() {
+            const tbody = document.getElementById('tbody-siswa');
+            const badge = document.getElementById('siswa-count-badge');
+            if (badge) badge.innerText = `${siswaRows.length} siswa`;
+
+            if (siswaRows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="11" class="py-8 text-center text-slate-400">Belum ada data siswa. Klik <strong>"📋 Paste dari Excel / Google Sheets"</strong> atau <strong>"+ Tambah Siswa"</strong>.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = siswaRows.map((row, idx) => `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="p-1.5"><input type="number" min="1" value="${escapeAttr(row.Dropdown_Ke)}" onchange="siswaRows[${idx}].Dropdown_Ke = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center font-semibold" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.Nama_Kelas)}" onchange="siswaRows[${idx}].Nama_Kelas = this.value" class="w-full rounded-lg border border-slate-200 px-2 py-1 font-medium" /></td>
+                    <td class="p-1.5"><input type="number" min="1" value="${escapeAttr(row.No_Urut)}" onchange="siswaRows[${idx}].No_Urut = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.NISN)}" onchange="siswaRows[${idx}].NISN = this.value" class="w-full rounded-lg border border-slate-200 px-2 py-1 font-mono" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.Nama_Siswa)}" onchange="siswaRows[${idx}].Nama_Siswa = this.value" class="w-full rounded-lg border border-slate-200 px-2 py-1" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.TP_1)}" onchange="siswaRows[${idx}].TP_1 = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center font-semibold" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.TP_2)}" onchange="siswaRows[${idx}].TP_2 = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center font-semibold" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.TP_3)}" onchange="siswaRows[${idx}].TP_3 = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center font-semibold" /></td>
+                    <td class="p-1.5"><input type="text" value="${escapeAttr(row.TP_4)}" onchange="siswaRows[${idx}].TP_4 = this.value" class="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-center font-semibold" /></td>
+                    <td class="p-1.5 bg-emerald-50/40"><input type="text" value="${escapeAttr(row.SAS)}" onchange="siswaRows[${idx}].SAS = this.value" class="w-full rounded-lg border border-emerald-200 bg-white px-1.5 py-1 text-center font-bold text-emerald-800" /></td>
+                    <td class="p-1.5 text-center">
+                        <button type="button" onclick="removeSiswaRow(${idx})" class="p-1 rounded-lg text-rose-500 hover:bg-rose-50" title="Hapus baris">✕</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function addSiswaRow() {
+            const last = siswaRows[siswaRows.length - 1];
+            siswaRows.push({
+                Dropdown_Ke: last ? last.Dropdown_Ke : 1,
+                Nama_Kelas: last ? last.Nama_Kelas : 'VII.A',
+                No_Urut: siswaRows.length + 1,
+                NISN: '',
+                Nama_Siswa: '',
+                TP_1: '',
+                TP_2: '',
+                TP_3: '',
+                TP_4: '',
+                SAS: ''
+            });
+            renderSiswaTable();
+        }
+
+        function removeSiswaRow(idx) {
+            siswaRows.splice(idx, 1);
+            renderSiswaTable();
+        }
+
+        function clearSiswaRows() {
+            siswaRows = [];
+            renderSiswaTable();
+            showToast('Tabel Nilai_Siswa dikosongkan.');
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. MODAL QUICK PICK KELAS (VII.A-VII.L & VIII.A-VIII.L)
+        // ---------------------------------------------------------------------
+        const ALL_VII = ['VII.A', 'VII.B', 'VII.C', 'VII.D', 'VII.E', 'VII.F', 'VII.G', 'VII.H', 'VII.I', 'VII.J', 'VII.K', 'VII.L'];
+        const ALL_VIII = ['VIII.A', 'VIII.B', 'VIII.C', 'VIII.D', 'VIII.E', 'VIII.F', 'VIII.G', 'VIII.H', 'VIII.I', 'VIII.J', 'VIII.K', 'VIII.L'];
+        let pickerTargetType = 'tplm';
+        let pickerTargetIdx = 0;
+        let pickerSelectedSet = new Set();
+
+        function normClassSimple(str) {
+            return String(str || '').toUpperCase().replace(/^VIII\b/, '8').replace(/^VII\b/, '7').replace(/[^A-Z0-9]/g, '');
+        }
+
+        function openKelasPicker(type, idx) {
+            pickerTargetType = type;
+            pickerTargetIdx = idx;
+            const rawStr = type === 'tplm' ? tplmRows[idx].Nama_Kelas : sasRows[idx].Nama_Kelas;
+            const existingNorms = new Set(String(rawStr || '').split(/[,;]+/).map(normClassSimple).filter(Boolean));
+
+            pickerSelectedSet = new Set();
+            [...ALL_VII, ...ALL_VIII].forEach(label => {
+                if (existingNorms.has(normClassSimple(label))) {
+                    pickerSelectedSet.add(label);
+                }
+            });
+
+            renderPickerGrids();
+            const modal = document.getElementById('kelas-picker-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeKelasPicker() {
+            const modal = document.getElementById('kelas-picker-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function renderPickerGrids() {
+            const buildGrid = (list, elId) => {
+                document.getElementById(elId).innerHTML = list.map(k => {
+                    const active = pickerSelectedSet.has(k);
+                    return `
+                        <button type="button" onclick="toggleSinglePicker('${k}')" class="py-1.5 px-1 rounded-lg text-xs font-bold border transition ${active ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                            ${k}
+                        </button>
+                    `;
+                }).join('');
+            };
+            buildGrid(ALL_VII, 'picker-grid-7');
+            buildGrid(ALL_VIII, 'picker-grid-8');
+        }
+
+        function toggleSinglePicker(k) {
+            if (pickerSelectedSet.has(k)) pickerSelectedSet.delete(k);
+            else pickerSelectedSet.add(k);
+            renderPickerGrids();
+        }
+
+        function togglePickerGroup(grade) {
+            const list = grade === '7' ? ALL_VII : ALL_VIII;
+            const allSelected = list.every(k => pickerSelectedSet.has(k));
+            list.forEach(k => {
+                if (allSelected) pickerSelectedSet.delete(k);
+                else pickerSelectedSet.add(k);
+            });
+            renderPickerGrids();
+        }
+
+        function clearPickerSelection() {
+            pickerSelectedSet.clear();
+            renderPickerGrids();
+        }
+
+        function applyKelasPicker() {
+            const ordered = [...ALL_VII, ...ALL_VIII].filter(k => pickerSelectedSet.has(k));
+            const joined = ordered.join(', ');
+            if (pickerTargetType === 'tplm') {
+                tplmRows[pickerTargetIdx].Nama_Kelas = joined;
+                renderTplmTable();
+            } else {
+                sasRows[pickerTargetIdx].Nama_Kelas = joined;
+                renderSasTable();
+            }
+            closeKelasPicker();
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. MODAL PASTE DARI EXCEL / GOOGLE SHEETS
+        // ---------------------------------------------------------------------
+        function openPasteModal() {
+            const modal = document.getElementById('paste-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('paste-textarea').focus();
+        }
+
+        function closePasteModal() {
+            const modal = document.getElementById('paste-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function processPastedData() {
+            const rawText = document.getElementById('paste-textarea').value.trim();
+            if (!rawText) {
+                showToast('Tempel data sel dari Excel terlebih dahulu.', 'error');
+                return;
+            }
+
+            const defDd = parseInt(document.getElementById('paste-default-dd').value, 10) || 1;
+            const defKelas = document.getElementById('paste-default-kelas').value.trim() || 'VII.A';
+            const mode = document.getElementById('paste-mode').value;
+
+            const lines = rawText.split(/\r?\n/).filter(line => line.trim() !== '');
+            const parsed = [];
+
+            lines.forEach((line, i) => {
+                const cols = line.split('\t').map(c => c.trim());
+                if (cols.length === 0) return;
+
+                // Lewati baris header jika ikut ter-copy
+                const joinedLower = cols.join(' ').toLowerCase();
+                if (joinedLower.includes('nama_siswa') || joinedLower.includes('nama siswa') || joinedLower.includes('nisn')) {
+                    return;
+                }
+
+                // Deteksi apakah kolom 0 & 1 adalah Dropdown_Ke dan Nama_Kelas (10 kolom) atau langsung No_Urut/NISN/Nama (8 kolom)
+                const isFullTenCols = cols.length >= 9 || (cols.length >= 6 && /^(VII|VIII|IX|7|8|9)/i.test(cols[1] || ''));
+
+                if (isFullTenCols) {
+                    parsed.push({
+                        Dropdown_Ke: parseInt(cols[0], 10) || defDd,
+                        Nama_Kelas: cols[1] || defKelas,
+                        No_Urut: parseInt(cols[2], 10) || (parsed.length + 1),
+                        NISN: cols[3] || '',
+                        Nama_Siswa: cols[4] || '',
+                        TP_1: cols[5] ?? '',
+                        TP_2: cols[6] ?? '',
+                        TP_3: cols[7] ?? '',
+                        TP_4: cols[8] ?? '',
+                        SAS: cols[9] ?? ''
+                    });
+                } else {
+                    // Format ringkas tanpa Dropdown_Ke & Nama_Kelas: No_Urut | NISN | Nama_Siswa | TP_1 | TP_2 | TP_3 | TP_4 | SAS
+                    parsed.push({
+                        Dropdown_Ke: defDd,
+                        Nama_Kelas: defKelas,
+                        No_Urut: parseInt(cols[0], 10) || (parsed.length + 1),
+                        NISN: cols[1] || '',
+                        Nama_Siswa: cols[2] || '',
+                        TP_1: cols[3] ?? '',
+                        TP_2: cols[4] ?? '',
+                        TP_3: cols[5] ?? '',
+                        TP_4: cols[6] ?? '',
+                        SAS: cols[7] ?? ''
+                    });
+                }
+            });
+
+            if (parsed.length === 0) {
+                showToast('Tidak ada baris siswa valid yang terbaca.', 'error');
+                return;
+            }
+
+            if (mode === 'replace') {
+                siswaRows = parsed;
+            } else {
+                siswaRows = [...siswaRows, ...parsed];
+            }
+
+            renderSiswaTable();
+            document.getElementById('paste-textarea').value = '';
+            closePasteModal();
+            showToast(`Berhasil mengimpor ${parsed.length} baris siswa ke tabel!`);
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. IMPORT & EXPORT EXCEL (.XLSX) DENGAN SHEETJS
+        // ---------------------------------------------------------------------
+        function importExistingExcel(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS belum termuat.', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+
+                    const wsTp = wb.Sheets['Setting_TPLM'] || wb.Sheets[wb.SheetNames[0]];
+                    if (wsTp) {
+                        const rawTp = XLSX.utils.sheet_to_json(wsTp, { defval: '' });
+                        if (rawTp.length > 0) {
+                            tplmRows = rawTp.map(r => ({
+                                Dropdown_Ke: r.Dropdown_Ke || 1,
+                                Aksi: String(r.Aksi || 'Input').toUpperCase() === 'HAPUS' ? 'Hapus' : 'Input',
+                                Nama_Kelas: String(r.Nama_Kelas || ''),
+                                TP_LM_Ke: String(r.TP_LM_Ke || ''),
+                                Ringkasan_Materi: String(r.Ringkasan_Materi || ''),
+                                KKTP: String(r.KKTP || '78')
+                            }));
+                        }
+                    }
+
+                    const wsSas = wb.Sheets['Setting_SAS'];
+                    if (wsSas) {
+                        const rawSas = XLSX.utils.sheet_to_json(wsSas, { defval: '' });
+                        sasRows = rawSas.map(r => ({
+                            Dropdown_Ke: r.Dropdown_Ke || 1,
+                            Nama_Kelas: String(r.Nama_Kelas || ''),
+                            Input_SAS: String(r.Input_SAS || 'Ya').toLowerCase() === 'tidak' ? 'Tidak' : 'Ya',
+                            KKTP: String(r.KKTP || '78')
+                        }));
+                    }
+
+                    const wsSiswa = wb.Sheets['Nilai_Siswa'];
+                    if (wsSiswa) {
+                        const rawSiswa = XLSX.utils.sheet_to_json(wsSiswa, { defval: '' });
+                        siswaRows = rawSiswa.map((r, i) => ({
+                            Dropdown_Ke: r.Dropdown_Ke || 1,
+                            Nama_Kelas: String(r.Nama_Kelas || ''),
+                            No_Urut: r.No_Urut || (i + 1),
+                            NISN: String(r.NISN || ''),
+                            Nama_Siswa: String(r.Nama_Siswa || ''),
+                            TP_1: r.TP_1 !== undefined ? String(r.TP_1) : '',
+                            TP_2: r.TP_2 !== undefined ? String(r.TP_2) : '',
+                            TP_3: r.TP_3 !== undefined ? String(r.TP_3) : '',
+                            TP_4: r.TP_4 !== undefined ? String(r.TP_4) : '',
+                            SAS: r.SAS !== undefined ? String(r.SAS) : ''
+                        }));
+                    }
+
+                    renderTplmTable();
+                    renderSasTable();
+                    renderSiswaTable();
+                    showToast(`Berhasil memuat data dari ${file.name}`);
+                } catch (err) {
+                    showToast('Gagal membaca file Excel: ' + err.message, 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+            event.target.value = '';
+        }
+
+        function downloadGeneratedExcel() {
+            if (typeof XLSX === 'undefined') {
+                showToast('Library SheetJS belum siap.', 'error');
+                return;
+            }
+
+            try {
+                const wb = XLSX.utils.book_new();
+
+                // Sheet 1: Setting_TPLM (Tanpa Nilai_Default & Maks_Siswa)
+                const dataTp = tplmRows.map(r => ({
+                    Dropdown_Ke: Number(r.Dropdown_Ke) || 1,
+                    Aksi: r.Aksi || 'Input',
+                    Nama_Kelas: String(r.Nama_Kelas || '').trim(),
+                    TP_LM_Ke: String(r.TP_LM_Ke || '').trim(),
+                    Ringkasan_Materi: String(r.Ringkasan_Materi || '').trim(),
+                    KKTP: Number(r.KKTP) || 78
+                }));
+                const wsTp = XLSX.utils.json_to_sheet(dataTp.length ? dataTp : [
+                    { Dropdown_Ke: 1, Aksi: 'Input', Nama_Kelas: 'VII.A', TP_LM_Ke: '1', Ringkasan_Materi: 'Materi 1', KKTP: 78 }
+                ]);
+                wsTp['!cols'] = [{ wch: 13 }, { wch: 10 }, { wch: 24 }, { wch: 12 }, { wch: 38 }, { wch: 10 }];
+                XLSX.utils.book_append_sheet(wb, wsTp, 'Setting_TPLM');
+
+                // Sheet 2: Setting_SAS (Tanpa Nilai_Default & Maks_Siswa)
+                const dataSas = sasRows.map(r => ({
+                    Dropdown_Ke: Number(r.Dropdown_Ke) || 1,
+                    Nama_Kelas: String(r.Nama_Kelas || '').trim(),
+                    Input_SAS: r.Input_SAS || 'Ya',
+                    KKTP: Number(r.KKTP) || 78
+                }));
+                const wsSas = XLSX.utils.json_to_sheet(dataSas.length ? dataSas : [
+                    { Dropdown_Ke: 1, Nama_Kelas: 'VII.A', Input_SAS: 'Ya', KKTP: 78 }
+                ]);
+                wsSas['!cols'] = [{ wch: 13 }, { wch: 26 }, { wch: 13 }, { wch: 10 }];
+                XLSX.utils.book_append_sheet(wb, wsSas, 'Setting_SAS');
+
+                // Sheet 3: Nilai_Siswa
+                const dataSiswa = siswaRows.map((r, idx) => ({
+                    Dropdown_Ke: Number(r.Dropdown_Ke) || 1,
+                    Nama_Kelas: String(r.Nama_Kelas || '').trim(),
+                    No_Urut: Number(r.No_Urut) || (idx + 1),
+                    NISN: String(r.NISN || '').trim(),
+                    Nama_Siswa: String(r.Nama_Siswa || '').trim(),
+                    TP_1: r.TP_1 !== '' && !isNaN(r.TP_1) ? Number(r.TP_1) : r.TP_1,
+                    TP_2: r.TP_2 !== '' && !isNaN(r.TP_2) ? Number(r.TP_2) : r.TP_2,
+                    TP_3: r.TP_3 !== '' && !isNaN(r.TP_3) ? Number(r.TP_3) : r.TP_3,
+                    TP_4: r.TP_4 !== '' && !isNaN(r.TP_4) ? Number(r.TP_4) : r.TP_4,
+                    SAS: r.SAS !== '' && !isNaN(r.SAS) ? Number(r.SAS) : r.SAS
+                }));
+                const wsSiswa = XLSX.utils.json_to_sheet(dataSiswa.length ? dataSiswa : [
+                    { Dropdown_Ke: 1, Nama_Kelas: 'VII.A', No_Urut: 1, NISN: '', Nama_Siswa: '', TP_1: '', TP_2: '', TP_3: '', TP_4: '', SAS: '' }
+                ]);
+                wsSiswa['!cols'] = [
+                    { wch: 13 }, { wch: 13 }, { wch: 10 }, { wch: 16 }, { wch: 28 },
+                    { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }
+                ];
+                XLSX.utils.book_append_sheet(wb, wsSiswa, 'Nilai_Siswa');
+
+                // Sheet 4: Panduan
+                const panduanData = [
+                    { Bagian: 'RDM Automation v3.6', Keterangan: 'Template murni menggunakan nilai per siswa pada sheet Nilai_Siswa (tanpa Nilai_Default).' },
+                    { Bagian: 'Sheet Setting_TPLM', Keterangan: 'Isi Dropdown_Ke, Aksi (Input/Hapus), Nama_Kelas (pisahkan koma untuk banyak kelas), TP_LM_Ke, Ringkasan_Materi, dan KKTP.' },
+                    { Bagian: 'Sheet Setting_SAS', Keterangan: 'Isi Dropdown_Ke, Nama_Kelas, Input_SAS (Ya/Tidak), dan KKTP.' },
+                    { Bagian: 'Sheet Nilai_Siswa', Keterangan: 'Pencocokan otomatis berdasarkan NISN -> Nama_Siswa -> No_Urut. Anda bisa menambah kolom TP_5, TP_6, dst.' },
+                    { Bagian: 'Nilai Kosong', Keterangan: 'Jika nilai siswa pada kolom TP/SAS dikosongkan, skrip otomatis mengisi angka 0 di RDM.' }
+                ];
+                const wsPanduan = XLSX.utils.json_to_sheet(panduanData);
+                wsPanduan['!cols'] = [{ wch: 24 }, { wch: 95 }];
+                XLSX.utils.book_append_sheet(wb, wsPanduan, 'Panduan');
+
+                XLSX.writeFile(wb, 'Template_RDM_Auto.xlsx');
+                showToast('Template_RDM_Auto.xlsx (4 sheet) berhasil diunduh!');
+            } catch (err) {
+                showToast('Gagal membuat file Excel: ' + err.message, 'error');
+            }
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. TAB 3: SIMULATOR BOBOT & NILAI AKHIR
+        // ---------------------------------------------------------------------
+        function setBobotPreset(sumatif, sas) {
+            document.getElementById('sim-bobot-sumatif').value = sumatif;
+            document.getElementById('sim-bobot-sas').value = sas;
+            updateBobotSimulator();
+        }
+
+        function updateBobotSimulator() {
+            const jtm = parseInt(document.getElementById('sim-jtm').value, 10) || 0;
+            const bSum = parseFloat(document.getElementById('sim-bobot-sumatif').value) || 0;
+            const bSas = parseFloat(document.getElementById('sim-bobot-sas').value) || 0;
+            const totalBobot = bSum + bSas;
+
+            const pctSum = totalBobot > 0 ? (bSum / totalBobot) * 100 : 0;
+            const pctSas = totalBobot > 0 ? (bSas / totalBobot) * 100 : 0;
+
+            document.getElementById('sim-pct-sumatif').innerText = `${pctSum.toFixed(1)}%`;
+            document.getElementById('sim-pct-sas').innerText = `${pctSas.toFixed(1)}%`;
+            document.getElementById('sim-bar-sumatif').style.width = `${pctSum}%`;
+            document.getElementById('sim-bar-sas').style.width = `${pctSas}%`;
+            document.getElementById('sim-jtm-badge').innerText = `Beban: ${jtm} JTM`;
+
+            const tpInputs = ['sim-tp1', 'sim-tp2', 'sim-tp3', 'sim-tp4']
+                .map(id => document.getElementById(id).value)
+                .filter(v => v !== '' && !isNaN(v))
+                .map(Number);
+
+            const avgTp = tpInputs.length > 0
+                ? tpInputs.reduce((a, b) => a + b, 0) / tpInputs.length
+                : 0;
+            const sasScore = parseFloat(document.getElementById('sim-sas-score').value) || 0;
+
+            const contribTp = totalBobot > 0 ? (avgTp * bSum) / totalBobot : 0;
+            const contribSas = totalBobot > 0 ? (sasScore * bSas) / totalBobot : 0;
+            const finalScore = contribTp + contribSas;
+
+            document.getElementById('sim-res-avg-tp').innerText = avgTp.toFixed(2);
+            document.getElementById('sim-res-contrib-tp').innerText = `Kontribusi: ${contribTp.toFixed(2)} poin`;
+            document.getElementById('sim-res-sas').innerText = sasScore.toFixed(2);
+            document.getElementById('sim-res-contrib-sas').innerText = `Kontribusi: ${contribSas.toFixed(2)} poin`;
+            document.getElementById('sim-res-final').innerText = finalScore.toFixed(2);
+            document.getElementById('sim-res-round').innerText = `Bulat: ${Math.round(finalScore)}`;
+        }
+
+        // ---------------------------------------------------------------------
+        // 9. INISIALISASI SAAT HALAMAN DIMUAT
+        // ---------------------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('userscript-code-display').textContent = USERSCRIPT_V36_CODE;
+            renderTplmTable();
+            renderSasTable();
+            renderSiswaTable();
+            updateBobotSimulator();
+        });
+    </script>
+</body>
+</html>
