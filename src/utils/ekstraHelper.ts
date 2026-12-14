@@ -190,8 +190,111 @@ export const EKSTRA_USERSCRIPT_CODE = `// ==UserScript==
 
     let isRunning = false;
     let shouldStop = false;
+    let keepAliveAudioCtx = null;
+    let keepAliveOsc = null;
+    let keepAliveGain = null;
+    let sleepWorker;
+    let sleepSeq = 0;
+    const sleepResolvers = new Map();
 
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    function startBackgroundKeepAlive() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!keepAliveAudioCtx || keepAliveAudioCtx.state === 'closed') {
+                keepAliveAudioCtx = new AudioCtx();
+            }
+            if (keepAliveAudioCtx.state === 'suspended') {
+                keepAliveAudioCtx.resume().catch(() => {});
+            }
+            if (!keepAliveOsc) {
+                keepAliveOsc = keepAliveAudioCtx.createOscillator();
+                keepAliveGain = keepAliveAudioCtx.createGain();
+                keepAliveGain.gain.value = 0.00001;
+                keepAliveOsc.frequency.value = 1;
+                keepAliveOsc.connect(keepAliveGain);
+                keepAliveGain.connect(keepAliveAudioCtx.destination);
+                keepAliveOsc.start();
+            }
+        } catch (_) {}
+    }
+
+    function stopBackgroundKeepAlive() {
+        try {
+            if (keepAliveOsc) {
+                keepAliveOsc.stop();
+                keepAliveOsc.disconnect();
+                keepAliveOsc = null;
+            }
+            if (keepAliveGain) {
+                keepAliveGain.disconnect();
+                keepAliveGain = null;
+            }
+            if (keepAliveAudioCtx && keepAliveAudioCtx.state !== 'closed') {
+                keepAliveAudioCtx.close().catch(() => {});
+                keepAliveAudioCtx = null;
+            }
+        } catch (_) {}
+    }
+
+    function ensureSleepWorker() {
+        if (sleepWorker !== undefined) return sleepWorker;
+        try {
+            const code = \`
+                self.onmessage = function(e) {
+                    const id = e.data.id;
+                    const ms = e.data.ms;
+                    setTimeout(function() { self.postMessage(id); }, ms);
+                };
+            \`;
+            const blob = new Blob([code], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+            const w = new Worker(url);
+            w.onmessage = (e) => {
+                const cb = sleepResolvers.get(e.data);
+                if (cb) {
+                    sleepResolvers.delete(e.data);
+                    cb();
+                }
+            };
+            w.onerror = () => {
+                sleepWorker = null;
+                for (const [id, cb] of sleepResolvers.entries()) {
+                    sleepResolvers.delete(id);
+                    cb();
+                }
+            };
+            URL.revokeObjectURL(url);
+            sleepWorker = w;
+        } catch (_) {
+            sleepWorker = null;
+        }
+        return sleepWorker;
+    }
+
+    const sleep = (ms) => new Promise((resolve) => {
+        const w = ensureSleepWorker();
+        if (!w) {
+            setTimeout(resolve, ms);
+            return;
+        }
+        const id = ++sleepSeq;
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            sleepResolvers.delete(id);
+            resolve();
+        };
+        sleepResolvers.set(id, finish);
+        try {
+            w.postMessage({ id, ms });
+            setTimeout(finish, ms + 2500);
+        } catch (_) {
+            sleepResolvers.delete(id);
+            setTimeout(resolve, ms);
+        }
+    });
     const norm = (str) => String(str ?? '').replace(/\\s+/g, ' ').trim().toUpperCase();
 
     function normalisasiKelas(rawKelas) {
@@ -615,6 +718,7 @@ export const EKSTRA_USERSCRIPT_CODE = `// ==UserScript==
             btnStart.disabled = true;
             btnExcel.disabled = true;
             sessionStorage.setItem(STATE_KEY, 'RUNNING');
+            startBackgroundKeepAlive();
 
             try {
                 const ok = await jalankanAutoEkstra(list, updateStatus);
@@ -628,6 +732,7 @@ export const EKSTRA_USERSCRIPT_CODE = `// ==UserScript==
                 sessionStorage.setItem(STATE_KEY, 'IDLE');
                 updateStatus(shouldStop ? 'Status: Dihentikan oleh pengguna' : \`Error: \${err.message}\`);
             } finally {
+                stopBackgroundKeepAlive();
                 isRunning = false;
                 btnStart.disabled = false;
                 btnExcel.disabled = false;

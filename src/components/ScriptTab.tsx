@@ -128,12 +128,13 @@ export function ScriptTab({ onNotify }: ScriptTabProps) {
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-emerald-300">
               <Send className="w-4 h-4 shrink-0" />
-              <h2 className="font-semibold text-sm text-white">4. Scan &amp; Kirim Nilai Otomatis</h2>
+              <h2 className="font-semibold text-sm text-white">4. Kirim &amp; Batal Kirim Otomatis</h2>
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Pindai beberapa dropdown mapel di sidebar, pilih kelas target, lalu klik{' '}
-              <span className="text-white font-semibold">Kirim</span> nilai pada menu Penilaian
-              secara berurutan dan otomatis.
+              Pindai beberapa dropdown mapel di sidebar, lalu jalankan{' '}
+              <span className="text-white font-semibold">Kirim Nilai</span> atau{' '}
+              <span className="text-white font-semibold">Batal Kirim</span> otomatis untuk
+              memudahkan revisi nilai.
             </p>
           </div>
         </div>

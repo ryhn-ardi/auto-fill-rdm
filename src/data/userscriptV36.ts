@@ -52,10 +52,87 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
     let isSwitchingClass = false;
     let hashBeforeSwitch = '';
     let tableWaitStart = 0;
+    let keepAliveAudioCtx = null;
+    let keepAliveOsc = null;
+    let keepAliveGain = null;
+
+    function startBackgroundKeepAlive() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            if (!keepAliveAudioCtx || keepAliveAudioCtx.state === 'closed') {
+                keepAliveAudioCtx = new AudioCtx();
+            }
+            if (keepAliveAudioCtx.state === 'suspended') {
+                keepAliveAudioCtx.resume().catch(() => {});
+            }
+            if (!keepAliveOsc) {
+                keepAliveOsc = keepAliveAudioCtx.createOscillator();
+                keepAliveGain = keepAliveAudioCtx.createGain();
+                keepAliveGain.gain.value = 0.00001;
+                keepAliveOsc.frequency.value = 1;
+                keepAliveOsc.connect(keepAliveGain);
+                keepAliveGain.connect(keepAliveAudioCtx.destination);
+                keepAliveOsc.start();
+            }
+        } catch (_) {}
+    }
+
+    function stopBackgroundKeepAlive() {
+        try {
+            if (keepAliveOsc) {
+                keepAliveOsc.stop();
+                keepAliveOsc.disconnect();
+                keepAliveOsc = null;
+            }
+            if (keepAliveGain) {
+                keepAliveGain.disconnect();
+                keepAliveGain = null;
+            }
+            if (keepAliveAudioCtx && keepAliveAudioCtx.state !== 'closed') {
+                keepAliveAudioCtx.close().catch(() => {});
+                keepAliveAudioCtx = null;
+            }
+        } catch (_) {}
+    }
+
+    function startWorkerInterval(fn, ms) {
+        let fallbackTimer = null;
+        let workerTicked = false;
+        try {
+            const code = \`setInterval(() => self.postMessage('tick'), \${ms});\`;
+            const blob = new Blob([code], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+            const worker = new Worker(url);
+            worker.onmessage = () => {
+                workerTicked = true;
+                fn();
+            };
+            worker.onerror = () => {
+                if (!fallbackTimer) fallbackTimer = setInterval(fn, ms);
+                try { worker.terminate(); } catch (_) {}
+            };
+            setTimeout(() => {
+                if (!workerTicked && !fallbackTimer) {
+                    fallbackTimer = setInterval(fn, ms);
+                }
+            }, ms * 4);
+            URL.revokeObjectURL(url);
+            return worker;
+        } catch (_) {
+            fallbackTimer = setInterval(fn, ms);
+            return null;
+        }
+    }
 
     const getState = () => sessionStorage.getItem(STATE_KEY) || 'IDLE';
     const setState = (val) => {
         sessionStorage.setItem(STATE_KEY, val);
+        if (val === 'RUNNING') {
+            startBackgroundKeepAlive();
+        } else {
+            stopBackgroundKeepAlive();
+        }
         updatePanelUI();
     };
 
@@ -303,7 +380,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
 
         for (const dlg of dialogModals) {
             const text = (dlg.innerText || '').toLowerCase();
-            if (/yakin|hapus|konfirmasi|delete|menghapus|kirim|mengirim/i.test(text)) {
+            if (/yakin|hapus|konfirmasi|delete|menghapus|kirim|mengirim|batal/i.test(text)) {
                 const confirmBtn = findPositiveDialogButton(dlg);
                 if (confirmBtn && now - lastPopupClickTime > 600) {
                     lastPopupClickTime = now;
@@ -380,9 +457,17 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         });
 
         const batalBtn = candidates.find(el => {
+            if (el.disabled || el.classList.contains('disabled')) return false;
             const txt = (el.innerText || el.value || '').replace(/\\s+/g, ' ').trim();
-            return /\\bbatal\\s*kirim\\b|\\bsudah\\s*(di)?kirim\\b|\\bterkirim\\b/i.test(txt);
+            const ngClick = el.getAttribute('ng-click') || '';
+            if (/\\bbatal\\s*kirim\\b/i.test(txt)) return true;
+            return /batal/i.test(ngClick) && /kirim/i.test(ngClick + ' ' + txt);
         }) || null;
+
+        const alreadySentBadge = Boolean(batalBtn) || candidates.some(el => {
+            const txt = (el.innerText || el.value || '').replace(/\\s+/g, ' ').trim();
+            return /\\bsudah\\s*(di)?kirim\\b|\\bterkirim\\b/i.test(txt);
+        });
 
         const kirimBtn = candidates.find(el => {
             if (el.disabled || el.classList.contains('disabled')) return false;
@@ -393,7 +478,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
             return /kirim/i.test(ngClick) && /\\bkirim\\b/i.test(txt);
         }) || null;
 
-        return { hasPenilaianHeader, kirimBtn, batalBtn };
+        return { hasPenilaianHeader, kirimBtn, batalBtn, alreadySentBadge };
     }
 
     function findSidebarClassLink(kelasObj) {
@@ -928,7 +1013,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         setState('RUNNING');
     }
 
-    setInterval(() => {
+    function runMainLoopTick() {
         if (getState() !== 'RUNNING' || isProcessingForm) return;
 
         if (handleOverlayDanPopup()) {
@@ -1030,7 +1115,9 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
             return;
         }
 
-        if (mode === 'KIRIM') {
+        if (mode === 'KIRIM' || mode === 'BATAL_KIRIM') {
+            const isBatalMode = mode === 'BATAL_KIRIM';
+            const expectedStage = isBatalMode ? 'BATAL_KIRIM' : 'KIRIM';
             const kirimPlan = getKirimPlan();
             const kirimIdx = getClassIdx();
             if (kirimIdx >= kirimPlan.length) {
@@ -1041,22 +1128,24 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
             const currentKelas = kirimPlan[kirimIdx];
             const tagKelas = \`[\${kirimIdx + 1}/\${kirimPlan.length} | DD\${currentKelas.dropdown} \${currentKelas.label}]\`;
 
-            if (justSubmittedForm && lastSavedStage === 'KIRIM') {
-                const { kirimBtn, batalBtn } = findPenilaianActionState();
+            if (justSubmittedForm && lastSavedStage === expectedStage) {
+                const { kirimBtn, batalBtn, alreadySentBadge } = findPenilaianActionState();
                 const isBtnBusy = activeKirimBtn && (
                     activeKirimBtn.disabled ||
                     Boolean(activeKirimBtn.querySelector('.fa-spin, .spinner-border'))
                 );
                 const elapsed = Date.now() - kirimClickTime;
-                const stillHasKirim = Boolean(kirimBtn) && !batalBtn;
+                const stillWaitingAction = isBatalMode
+                    ? Boolean(batalBtn) && !kirimBtn
+                    : Boolean(kirimBtn) && !alreadySentBadge;
 
-                if (elapsed < 2000 || isBtnBusy || (stillHasKirim && elapsed < 7000)) {
+                if (elapsed < 2000 || isBtnBusy || (stillWaitingAction && elapsed < 7000)) {
                     if (Date.now() - waitVerifyStart > 45000) {
-                        updateStatusText(\`Gagal: Kirim nilai \${currentKelas.label} timeout\`);
+                        updateStatusText(\`Gagal: \${isBatalMode ? 'Batal kirim' : 'Kirim nilai'} \${currentKelas.label} timeout\`);
                         justSubmittedForm = false;
                         setState('IDLE');
                     } else {
-                        updateStatusText(\`\${tagKelas} Mengirim nilai ke server...\`);
+                        updateStatusText(\`\${tagKelas} \${isBatalMode ? 'Membatalkan kirim nilai' : 'Mengirim nilai ke server'}...\`);
                     }
                     return;
                 }
@@ -1083,7 +1172,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
             }
 
             if (hash.includes('/penilaian') && isCurrentClassActiveInSidebar(currentKelas)) {
-                const { hasPenilaianHeader, kirimBtn, batalBtn } = findPenilaianActionState();
+                const { hasPenilaianHeader, kirimBtn, batalBtn, alreadySentBadge } = findPenilaianActionState();
                 if (!hasPenilaianHeader && !kirimBtn && !batalBtn) {
                     kirimReadyTicks = 0;
                     updateStatusText(\`\${tagKelas} Memuat halaman Penilaian...\`);
@@ -1092,11 +1181,42 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
 
                 kirimReadyTicks++;
                 if (kirimReadyTicks < 2) {
-                    updateStatusText(\`\${tagKelas} Memeriksa tombol Kirim...\`);
+                    updateStatusText(\`\${tagKelas} Memeriksa tombol \${isBatalMode ? 'Batal Kirim' : 'Kirim'}...\`);
                     return;
                 }
 
-                if (batalBtn) {
+                if (isBatalMode) {
+                    if (batalBtn) {
+                        batalBtn.scrollIntoView({ block: 'center' });
+                        updateStatusText(\`\${tagKelas} Klik Batal Kirim...\`);
+                        activeKirimBtn = batalBtn;
+                        lastSavedStage = 'BATAL_KIRIM';
+                        kirimClickTime = Date.now();
+                        waitVerifyStart = Date.now();
+                        justSubmittedForm = true;
+                        batalBtn.click();
+                        return;
+                    }
+
+                    if (kirimBtn) {
+                        updateStatusText(\`\${tagKelas} Belum dikirim -> Lewati\`);
+                        postProcessWaitUntil = Date.now() + 400;
+                        lanjutKeKelasBerikutnya(kirimPlan, kirimIdx, currentKelas);
+                        return;
+                    }
+
+                    if (kirimReadyTicks < 6) {
+                        updateStatusText(\`\${tagKelas} Mencari tombol Batal Kirim...\`);
+                        return;
+                    }
+
+                    updateStatusText(\`\${tagKelas} Tombol Batal Kirim tidak ada -> Lewati\`);
+                    postProcessWaitUntil = Date.now() + 400;
+                    lanjutKeKelasBerikutnya(kirimPlan, kirimIdx, currentKelas);
+                    return;
+                }
+
+                if (alreadySentBadge) {
                     updateStatusText(\`\${tagKelas} Sudah terkirim -> Lewati\`);
                     postProcessWaitUntil = Date.now() + 400;
                     lanjutKeKelasBerikutnya(kirimPlan, kirimIdx, currentKelas);
@@ -1404,7 +1524,9 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         }
 
         pilihKelasDariDropdown(currentKelas);
-    }, 250);
+    }
+
+    startWorkerInterval(runMainLoopTick, 250);
 
     const savedCfg = getBobotConfig();
     const savedDelCfg = getSavedDelConfig();
@@ -1526,7 +1648,10 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
                     <input id="rdm-kirim-target" type="text" value="\${getKirimConfig().target}" placeholder="SEMUA atau VII.A, VII.B" style="width:100%;box-sizing:border-box;padding:4px 6px;border-radius:4px;border:1px solid #475569;background:#1e293b;color:#fff;font-size:11px;" />
                 </div>
             </div>
-            <button id="rdm-btn-kirim-run" style="width:100%;background:#16a34a;color:#fff;border:none;padding:7px 10px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11.5px;">🚀 Jalankan Kirim Nilai</button>
+            <div style="display:flex;gap:6px;">
+                <button id="rdm-btn-kirim-run" style="flex:1;background:#16a34a;color:#fff;border:none;padding:7px 8px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px;">🚀 Kirim Nilai</button>
+                <button id="rdm-btn-batal-kirim-run" style="flex:1;background:#d97706;color:#fff;border:none;padding:7px 8px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11px;">↩️ Batal Kirim</button>
+            </div>
         </div>
         </div>
     \`;
@@ -1708,11 +1833,13 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         if (st === 'RUNNING') {
             if (mode === 'BOBOT') updateStatusText('Status: Mengubah JTM & bobot...');
             else if (mode === 'KIRIM') updateStatusText('Status: Mengirim nilai otomatis...');
+            else if (mode === 'BATAL_KIRIM') updateStatusText('Status: Membatalkan kirim nilai...');
             else updateStatusText('Status: Berjalan otomatis...');
         }
         if (st === 'DONE') {
             if (mode === 'BOBOT') updateStatusText('Status: JTM & bobot semua kelas selesai ✔');
             else if (mode === 'KIRIM') updateStatusText('Status: Kirim nilai semua kelas selesai ✔');
+            else if (mode === 'BATAL_KIRIM') updateStatusText('Status: Batal kirim semua kelas selesai ✔');
             else updateStatusText('Status: Semua tugas selesai ✔');
         }
     }
@@ -1894,7 +2021,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         syncKirimDropdownState();
     };
 
-    document.getElementById('rdm-btn-kirim-run').onclick = () => {
+    function startKirimAction(targetMode) {
         let checkboxes = Array.from(panel.querySelectorAll('.rdm-kirim-dd-chk'));
         if (checkboxes.length === 0) {
             renderKirimDropdownList();
@@ -1929,8 +2056,11 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
 
         sessionStorage.setItem(KIRIM_CFG_KEY, JSON.stringify({ dropdowns: checkedDds, target: targetRaw || 'SEMUA' }));
         sessionStorage.setItem(KIRIM_PLAN_KEY, JSON.stringify(selectedClasses));
-        startExecution(selectedClasses, 'KIRIM');
-    };
+        startExecution(selectedClasses, targetMode);
+    }
+
+    document.getElementById('rdm-btn-kirim-run').onclick = () => startKirimAction('KIRIM');
+    document.getElementById('rdm-btn-batal-kirim-run').onclick = () => startKirimAction('BATAL_KIRIM');
 
     document.getElementById('rdm-btn-stop').onclick = () => {
         setClassIdx(0);

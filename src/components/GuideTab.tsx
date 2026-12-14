@@ -82,17 +82,18 @@ export function GuideTab() {
 
           <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-2.5">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              03. Deteksi Dropdown <code className="font-mono text-indigo-700">AUTO</code> &amp; Kirim Otomatis
+              03. Deteksi Dropdown <code className="font-mono text-indigo-700">AUTO</code>, Kirim &amp; Batal Kirim
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Pada fitur <strong>Batch Delete TP/LM</strong>, kotak DD diisi{' '}
               <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-800">
                 AUTO
               </code>{' '}
-              secara default untuk memindai seluruh dropdown mapel di sidebar kiri RDM. Selain itu,
-              pada tab <strong>Kirim</strong> di panel v3.6, Anda dapat menekan{' '}
-              <strong>Scan</strong> untuk memilih beberapa dropdown mapel sekaligus lalu menjalankan{' '}
-              <strong>Kirim Nilai</strong> otomatis (kelas yang sudah terkirim otomatis dilewati).
+              untuk memindai seluruh dropdown mapel. Pada tab <strong>Kirim</strong>, gunakan{' '}
+              <strong>Scan</strong> untuk memilih dropdown mapel lalu pilih{' '}
+              <strong>Kirim Nilai</strong> atau <strong>Batal Kirim</strong>. Skrip kini
+              dilengkapi <em>Background Keep-Alive</em> (agar tidak berhenti saat pindah tab),
+              namun pastikan jendela browser tidak di-<em>minimize</em> penuh.
             </p>
           </section>
         </div>
