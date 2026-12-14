@@ -23,6 +23,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
     const SAS_DONE_KEY = 'RDM_AUTO_SAS_DONE';
     const SUMATIF_SCANNED_KEY = 'RDM_AUTO_SUMATIF_SCANNED';
     const DELETE_DONE_KEY = 'RDM_AUTO_DELETE_DONE';
+    const MINIMIZED_KEY = 'RDM_AUTO_PANEL_MINIMIZED';
 
     const KELAS_7_LIST = ['7A', '7B', '7C', '7D', '7E', '7F', '7G', '7H', '7I', '7J', '7K', '7L'];
     const KELAS_8_LIST = ['8A', '8B', '8C', '8D', '8E', '8F', '8G', '8H', '8I', '8J', '8K', '8L'];
@@ -1228,19 +1229,23 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
     panel.id = 'rdm-auto-panel';
     panel.style.cssText = 'position:fixed;bottom:16px;right:16px;z-index:99999;background:#1e293b;color:#fff;padding:10px 12px;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,0.35);font-family:sans-serif;font-size:12px;width:316px;';
     panel.innerHTML = \`
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-weight:bold;">⚡ RDM Automation v3.6</span>
-            <button id="rdm-btn-stop" title="Hentikan & Reset Proses" style="background:#475569;color:#fff;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;">⏹ Reset</button>
+        <div id="rdm-panel-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+            <span style="font-weight:bold;white-space:nowrap;">⚡ RDM Automation v3.6</span>
+            <div style="display:flex;gap:4px;align-items:center;">
+                <button id="rdm-btn-stop" title="Hentikan & Reset Proses" style="background:#475569;color:#fff;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;">⏹ Reset</button>
+                <button id="rdm-btn-toggle" title="Kecilkan / Buka Panel" style="background:#334155;color:#cbd5e1;border:none;padding:3px 8px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">—</button>
+            </div>
         </div>
 
-        <div style="display:flex;gap:4px;background:#0f172a;padding:3px;border-radius:6px;margin-bottom:7px;">
-            <button id="rdm-tab-nilai" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">📊 Input & Hapus</button>
-            <button id="rdm-tab-bobot" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">⚖️ Ubah Bobot</button>
-        </div>
+        <div id="rdm-panel-body">
+            <div style="display:flex;gap:4px;background:#0f172a;padding:3px;border-radius:6px;margin-bottom:7px;">
+                <button id="rdm-tab-nilai" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">📊 Input & Hapus</button>
+                <button id="rdm-tab-bobot" style="flex:1;border:none;padding:5px 6px;border-radius:4px;cursor:pointer;font-size:11px;font-weight:bold;">⚖️ Ubah Bobot</button>
+            </div>
 
-        <div id="rdm-auto-status" style="margin-bottom:7px;color:#cbd5e1;min-height:16px;font-size:11.5px;">Status: Siap</div>
+            <div id="rdm-auto-status" style="margin-bottom:7px;color:#cbd5e1;min-height:16px;font-size:11.5px;">Status: Siap</div>
 
-        <div id="rdm-view-nilai">
+            <div id="rdm-view-nilai">
             <div id="rdm-excel-info" style="font-size:11px;color:#93c5fd;margin-bottom:6px;">Belum ada file Excel dimuat</div>
             <input type="file" id="rdm-file-input" accept=".xlsx,.xls" style="display:none;" />
             <div style="display:flex;gap:6px;margin-bottom:8px;">
@@ -1304,6 +1309,7 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
                 </div>
             </div>
             <button id="rdm-btn-bobot-run" style="width:100%;background:#7c3aed;color:#fff;border:none;padding:7px 10px;border-radius:4px;cursor:pointer;font-weight:bold;font-size:11.5px;">⚖️ Jalankan Ubah JTM & Bobot</button>
+        </div>
         </div>
     \`;
     document.body.appendChild(panel);
@@ -1401,7 +1407,19 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         }
     }
 
+    function applyMinimizedState() {
+        const isMin = sessionStorage.getItem(MINIMIZED_KEY) === '1';
+        const bodyEl = document.getElementById('rdm-panel-body');
+        const headerEl = document.getElementById('rdm-panel-header');
+        const toggleBtn = document.getElementById('rdm-btn-toggle');
+        if (bodyEl) bodyEl.style.display = isMin ? 'none' : 'block';
+        if (headerEl) headerEl.style.marginBottom = isMin ? '0' : '6px';
+        if (toggleBtn) toggleBtn.innerText = isMin ? '+' : '—';
+        panel.style.width = isMin ? 'auto' : '316px';
+    }
+
     function updatePanelUI() {
+        applyMinimizedState();
         applyTabVisibility();
         updateExcelInfo();
         syncDelChecklistState();
@@ -1412,6 +1430,11 @@ export const USERSCRIPT_V36_CODE = `// ==UserScript==
         if (st === 'DONE') updateStatusText(mode === 'BOBOT' ? 'Status: JTM & bobot semua kelas selesai ✔' : 'Status: Semua tugas selesai ✔');
     }
 
+    document.getElementById('rdm-btn-toggle').onclick = () => {
+        const nextMin = sessionStorage.getItem(MINIMIZED_KEY) === '1' ? '0' : '1';
+        sessionStorage.setItem(MINIMIZED_KEY, nextMin);
+        applyMinimizedState();
+    };
     document.getElementById('rdm-tab-nilai').onclick = () => setActiveTab('NILAI');
     document.getElementById('rdm-tab-bobot').onclick = () => setActiveTab('BOBOT');
     document.getElementById('rdm-bobot-sumatif').oninput = updateBobotPreview;
