@@ -7,6 +7,7 @@ import {
   Maximize2,
   Minimize2,
   Scale,
+  Send,
   Trash2,
 } from 'lucide-react';
 import { USERSCRIPT_V36_CODE } from '../data/userscriptV36';
@@ -85,8 +86,8 @@ export function ScriptTab({ onNotify }: ScriptTabProps) {
           </p>
         </div>
 
-        {/* 3 Fitur Utama */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8 pt-6 border-t border-slate-800">
+        {/* 4 Fitur Utama */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8 pt-6 border-t border-slate-800">
           <div className="space-y-2">
             <div className="flex items-center gap-2 text-indigo-300">
               <FileSpreadsheet className="w-4 h-4 shrink-0" />
@@ -112,7 +113,7 @@ export function ScriptTab({ onNotify }: ScriptTabProps) {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-emerald-300">
+            <div className="flex items-center gap-2 text-violet-300">
               <Scale className="w-4 h-4 shrink-0" />
               <h2 className="font-semibold text-sm text-white">3. Ubah JTM &amp; Bobot Massal</h2>
             </div>
@@ -121,6 +122,18 @@ export function ScriptTab({ onNotify }: ScriptTabProps) {
               <span className="text-white font-semibold">Bobot Sumatif</span>, dan{' '}
               <span className="text-white font-semibold">Bobot SAS</span> untuk semua kelas sekaligus
               dalam sekali klik.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2 text-emerald-300">
+              <Send className="w-4 h-4 shrink-0" />
+              <h2 className="font-semibold text-sm text-white">4. Scan &amp; Kirim Nilai Otomatis</h2>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Pindai beberapa dropdown mapel di sidebar, pilih kelas target, lalu klik{' '}
+              <span className="text-white font-semibold">Kirim</span> nilai pada menu Penilaian
+              secara berurutan dan otomatis.
             </p>
           </div>
         </div>

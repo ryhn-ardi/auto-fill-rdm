@@ -82,16 +82,17 @@ export function GuideTab() {
 
           <section className="bg-white rounded-xl border border-slate-200 p-6 space-y-2.5">
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
-              03. Cara Kerja Deteksi Dropdown <code className="font-mono text-indigo-700">AUTO</code>
+              03. Deteksi Dropdown <code className="font-mono text-indigo-700">AUTO</code> &amp; Kirim Otomatis
             </h2>
             <p className="text-xs text-slate-600 leading-relaxed">
               Pada fitur <strong>Batch Delete TP/LM</strong>, kotak DD diisi{' '}
               <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded font-bold text-slate-800">
                 AUTO
               </code>{' '}
-              secara default. Skrip akan memindai seluruh menu dropdown mata pelajaran di sidebar
-              kiri RDM, menemukan letak kelas yang Anda centang (misalnya VII.A di Dropdown 1 dan
-              VIII.A di Dropdown 2), lalu masuk dan menghapus TP/LM yang diminta secara berurutan.
+              secara default untuk memindai seluruh dropdown mapel di sidebar kiri RDM. Selain itu,
+              pada tab <strong>Kirim</strong> di panel v3.6, Anda dapat menekan{' '}
+              <strong>Scan</strong> untuk memilih beberapa dropdown mapel sekaligus lalu menjalankan{' '}
+              <strong>Kirim Nilai</strong> otomatis (kelas yang sudah terkirim otomatis dilewati).
             </p>
           </section>
         </div>
