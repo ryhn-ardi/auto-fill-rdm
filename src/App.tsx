@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
   Code2,
   ExternalLink,
@@ -9,6 +10,7 @@ import {
   Scale,
 } from 'lucide-react';
 import { BobotSimulatorTab } from './components/BobotSimulatorTab';
+import { EkstrakurikulerTab } from './components/EkstrakurikulerTab';
 import { ExcelGeneratorTab } from './components/ExcelGeneratorTab';
 import { GuideTab } from './components/GuideTab';
 import { ScriptTab } from './components/ScriptTab';
@@ -39,6 +41,7 @@ function loadStoredJson<T>(key: string, fallback: T): T {
 const NAV_ITEMS: { id: TabId; label: string; icon: typeof Code2 }[] = [
   { id: 'script', label: 'Script v3.6', icon: Code2 },
   { id: 'excel', label: 'Template Excel', icon: FileSpreadsheet },
+  { id: 'ekstra', label: 'Ekstrakurikuler', icon: Award },
   { id: 'bobot', label: 'Simulator Bobot', icon: Scale },
   { id: 'guide', label: 'Panduan', icon: HelpCircle },
 ];
@@ -180,6 +183,7 @@ export default function App() {
             onNotify={notify}
           />
         )}
+        {activeTab === 'ekstra' && <EkstrakurikulerTab onNotify={notify} />}
         {activeTab === 'bobot' && <BobotSimulatorTab />}
         {activeTab === 'guide' && <GuideTab />}
       </main>

@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RDM Helper — Modul Nilai Ekstrakurikuler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .drag-active { border-color: #0f766e !important; background-color: #f0fdfa !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center font-bold text-white shadow-sm">
+          RDM
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold leading-tight">RDM Auto Input — Ekstrakurikuler</h1>
+          <p class="text-xs text-slate-400">Modul Siap Gabung (Harian • Akhir • Ekstrakurikuler)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnDownloadTemplate" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-teal-300 border border-slate-700 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+          </svg>
+          Download Template .xlsx
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Step 1: Upload & Quick Add -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <!-- Upload Card -->
+      <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">1. Upload Template Excel Siswa</h2>
+            <span id="fileBadge" class="hidden text-xs font-medium px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200"></span>
+          </div>
+
+          <div id="dropZone"
+            class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-teal-500 transition cursor-pointer bg-slate-50/60">
+            <input id="excelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+            <div class="mx-auto w-11 h-11 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center mb-3">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <p class="text-sm font-semibold text-slate-700">Klik untuk pilih file Excel atau seret ke sini</p>
+            <p class="text-xs text-slate-500 mt-1">Mendukung kolom: <span class="font-medium text-slate-700">Nama Lengkap Siswa</span>, <span class="font-medium text-slate-700">Kelas</span> (VII.A–IX.K), dan <span class="font-medium text-slate-700">Nilai</span> (A/B/C/D)</p>
+          </div>
+        </div>
+
+        <div id="alertBox" class="hidden mt-3 px-3.5 py-2.5 rounded-lg text-xs font-medium"></div>
+      </div>
+
+      <!-- Manual Input Card -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider mb-3">Tambah Siswa Manual</h2>
+        <form id="manualForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Lengkap Siswa (Sesuai RDM)</label>
+            <input id="inNama" type="text" required placeholder="Contoh: AHMAD FAUZI"
+              class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 uppercase" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Kelas</label>
+              <input id="inKelas" type="text" required placeholder="VIII.B"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 uppercase" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Nilai</label>
+              <select id="inNilai"
+                class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 bg-white">
+                <option value="A">A - Baik Sekali</option>
+                <option value="B">B - Baik</option>
+                <option value="C">C - Cukup Baik</option>
+                <option value="D">D - Kurang Baik</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit"
+            class="w-full py-2 px-4 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition cursor-pointer">
+            + Tambahkan ke Daftar
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Summary Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Total Siswa</p>
+        <p id="statTotal" class="text-xl font-bold text-slate-900 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Jumlah Kelas</p>
+        <p id="statKelas" class="text-xl font-bold text-teal-700 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Predikat A</p>
+        <p id="statA" class="text-xl font-bold text-emerald-600 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Predikat B</p>
+        <p id="statB" class="text-xl font-bold text-blue-600 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Predikat C</p>
+        <p id="statC" class="text-xl font-bold text-amber-600 mt-0.5">0</p>
+      </div>
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5">
+        <p class="text-xs text-slate-500">Predikat D</p>
+        <p id="statD" class="text-xl font-bold text-rose-600 mt-0.5">0</p>
+      </div>
+    </section>
+
+    <!-- Step 2: Preview & Edit Table -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">2. Preview & Edit Data Peserta</h2>
+          <p class="text-xs text-slate-500">Anda dapat mengubah predikat nilai atau menghapus baris langsung sebelum dikirim ke RDM.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filterKelas" class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+            <option value="ALL">Semua Kelas</option>
+          </select>
+          <input id="searchSiswa" type="text" placeholder="Cari nama siswa..."
+            class="px-3 py-1.5 text-xs rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          <button id="btnClearAll" type="button"
+            class="px-3 py-1.5 text-xs font-semibold rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
+            Kosongkan
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-96">
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-slate-100 text-slate-600 text-xs uppercase sticky top-0 z-10">
+            <tr>
+              <th class="py-2.5 px-4 w-12 text-center">No</th>
+              <th class="py-2.5 px-4">Nama Lengkap Siswa</th>
+              <th class="py-2.5 px-4 w-28 text-center">Kelas</th>
+              <th class="py-2.5 px-4 w-44 text-center">Predikat RDM</th>
+              <th class="py-2.5 px-4 w-20 text-center">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-200 text-sm">
+            <tr>
+              <td colspan="5" class="py-10 text-center text-slate-400 text-xs">
+                Belum ada data siswa. Silakan upload template Excel atau tambah manual.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Step 3: Export / Bridge to Tampermonkey RDM -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">3. Kirim ke Tampermonkey RDM</h2>
+          <p class="text-xs text-slate-500">Pilih metode pengiriman yang sesuai dengan integrasi script RDM Anda.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnCopyJson" type="button"
+            class="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            📋 Copy JSON Payload (Mode Ekstra)
+          </button>
+          <button id="btnCopyUserScript" type="button"
+            class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            ⚡ Copy Tampermonkey Script Siap Jalan
+          </button>
+          <button id="btnDownloadUserScript" type="button"
+            class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+            ⬇ Download .user.js
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Preview Box -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span id="outputLabel" class="text-xs font-semibold text-slate-600">Preview Payload JSON (mode: "ekstra")</span>
+          <span id="copyToast" class="text-xs font-semibold text-emerald-600 hidden">✓ Berhasil disalin ke clipboard!</span>
+        </div>
+        <textarea id="outputArea" rows="6" readonly
+          class="w-full font-mono text-xs bg-slate-900 text-emerald-300 rounded-lg p-3.5 focus:outline-none"
+          placeholder="Data JSON siap kirim akan muncul di sini..."></textarea>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // STATE MANAGEMENT
+    // =========================================================================
+    const STORAGE_KEY = 'rdm_web_ekstra_state_v1';
+    let siswaList = [];
+
+    const PREDIKAT_MAP = {
+      A: 'A-Baik Sekali',
+      B: 'B-Baik',
+      C: 'C-Cukup Baik',
+      D: 'D-Kurang Baik'
+    };
+
+    const norm = (str) => String(str || '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+    function normalisasiKelas(rawKelas) {
+      let kls = norm(rawKelas);
+      kls = kls
+        .replace(/^7([\s\-_./]*)/, 'VII.')
+        .replace(/^8([\s\-_./]*)/, 'VIII.')
+        .replace(/^9([\s\-_./]*)/, 'IX.');
+      kls = kls.replace(/^(IX|IV|V?I{1,3})[\s\-_./]+([A-Z0-9]+)$/, '$1.$2');
+      return kls;
+    }
+
+    function ekstrakRomawi(kelasStr) {
+      const match = normalisasiKelas(kelasStr).match(/^(IX|IV|V?I{1,3})(?:[^A-Z0-9]|$)/i);
+      if (!match) {
+        throw new Error(`Format kelas harus diawali romawi (contoh: VIII.B), terbaca: "${kelasStr}"`);
+      }
+      return match[1].toUpperCase();
+    }
+
+    function normalisasiNilai(rawNilai) {
+      const val = norm(rawNilai);
+      if (['A', 'B', 'C', 'D'].includes(val)) return val;
+      if (val.startsWith('A-') || val.startsWith('A ')) return 'A';
+      if (val.startsWith('B-') || val.startsWith('B ')) return 'B';
+      if (val.startsWith('C-') || val.startsWith('C ')) return 'C';
+      if (val.startsWith('D-') || val.startsWith('D ')) return 'D';
+      return null;
+    }
+
+    function showAlert(msg, type = 'info') {
+      const box = document.getElementById('alertBox');
+      box.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200',
+        'bg-amber-50', 'text-amber-800', 'border-amber-200',
+        'bg-rose-50', 'text-rose-800', 'border-rose-200', 'border');
+
+      if (type === 'success') {
+        box.classList.add('bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200');
+      } else if (type === 'warning') {
+        box.classList.add('bg-amber-50', 'text-amber-800', 'border', 'border-amber-200');
+      } else {
+        box.classList.add('bg-rose-50', 'text-rose-800', 'border', 'border-rose-200');
+      }
+      box.textContent = msg;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(siswaList));
+      // Broadcast untuk integrasi lintas tab / iframe di Google AI Studio
+      window.postMessage({ type: 'RDM_EKSTRA_UPDATED', mode: 'ekstra', data: siswaList }, '*');
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) siswaList = parsed;
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // EXCEL PARSER & TEMPLATE GENERATOR
+    // =========================================================================
+    function parseExcelBuffer(arrayBuffer) {
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const sheetName = workbook.SheetNames.includes('Data_Siswa')
+        ? 'Data_Siswa'
+        : workbook.SheetNames[0];
+
+      const sheet = workbook.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+      let headerIdx = -1;
+      let colNama = -1;
+      let colKelas = -1;
+      let colNilai = -1;
+
+      for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const rowNorm = rows[i].map((cell) => norm(cell));
+        const idxNama = rowNorm.findIndex((c) => c === 'NAMA' || c === 'NAMA SISWA' || c === 'NAMA LENGKAP SISWA');
+        const idxKelas = rowNorm.findIndex((c) => c === 'KELAS' || c === 'ROMBEL');
+        const idxNilai = rowNorm.findIndex((c) => c === 'NILAI' || c === 'PREDIKAT');
+
+        const uniqueCols = new Set([idxNama, idxKelas, idxNilai]);
+        if (idxNama !== -1 && idxKelas !== -1 && idxNilai !== -1 && uniqueCols.size === 3) {
+          headerIdx = i;
+          colNama = idxNama;
+          colKelas = idxKelas;
+          colNilai = idxNilai;
+          break;
+        }
+      }
+
+      if (headerIdx === -1) {
+        throw new Error('Header kolom "Nama Lengkap Siswa", "Kelas", dan "Nilai" tidak ditemukan.');
+      }
+
+      const parsed = [];
+      const skipped = [];
+
+      for (let r = headerIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        const nama = String(row[colNama] || '').replace(/\s+/g, ' ').trim().toUpperCase();
+        const kelasRaw = String(row[colKelas] || '').trim();
+        const nilaiRaw = String(row[colNilai] || '').trim();
+
+        if (!nama && !kelasRaw && !nilaiRaw) continue;
+
+        const nilai = normalisasiNilai(nilaiRaw);
+        if (!nama || !kelasRaw || !nilai) {
+          skipped.push(`Baris ${r + 1}`);
+          continue;
+        }
+
+        const kelas = normalisasiKelas(kelasRaw);
+        ekstrakRomawi(kelas);
+
+        parsed.push({ nama, kelas, nilai });
+      }
+
+      if (parsed.length === 0) {
+        throw new Error('Tidak ada data siswa valid yang siap di-import.');
+      }
+
+      return { parsed, skipped };
+    }
+
+    function downloadTemplateExcel() {
+      const wb = XLSX.utils.book_new();
+      const wsData = [
+        ['TEMPLATE DATA PESERTA & NILAI EKSTRAKURIKULER (RDM)'],
+        ['Petunjuk: Isi Nama Lengkap Siswa sesuai RDM, Kelas (contoh: VIII.B), dan Nilai (A / B / C / D).'],
+        [],
+        ['No', 'Nama Lengkap Siswa', 'Kelas', 'Nilai'],
+        [1, 'CONTOH NAMA SISWA', 'VIII.B', 'A']
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(wsData);
+      ws['!cols'] = [{ wch: 6 }, { wch: 38 }, { wch: 14 }, { wch: 12 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'Data_Siswa');
+      XLSX.writeFile(wb, 'Template_Ekstrakurikuler_RDM.xlsx');
+    }
+
+    // =========================================================================
+    // RENDER UI & TABLE
+    // =========================================================================
+    function buildPayloadJson() {
+      return JSON.stringify({
+        app: 'RDM_AUTO_HELPER',
+        mode: 'ekstra',
+        totalSiswa: siswaList.length,
+        data: siswaList
+      }, null, 2);
+    }
+
+    function buildTampermonkeyScript() {
+      const jsonData = JSON.stringify(siswaList, null, 4);
+      return `// ==UserScript==
+// @name         RDM - Auto Ekstrakurikuler (Generated from Web)
+// @namespace    http://tampermonkey.net/
+// @version      2.2
+// @description  Otomatis tambah siswa, centang, simpan, isi nilai ekstrakurikuler, dan klik Simpan RDM
+// @match        https://rdm.mtsnsatukotakediri.sch.id/*
+// @grant        none
+// ==/UserScript==
+
+(function () {
+    'use strict';
+
+    const DATA_SISWA = ${jsonData};
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const norm = (str) => String(str || '').replace(/\s+/g, ' ').trim().toUpperCase();
+
+    function ekstrakRomawi(kelasStr) {
+        const match = norm(kelasStr).match(/^(IX|IV|V?I{1,3})(?:[^A-Z0-9]|$)/i);
+        if (!match) throw new Error('Format kelas tidak valid: ' + kelasStr);
+        return match[1].toUpperCase();
+    }
+
+    async function waitFor(fn, timeout = 15000, interval = 250) {
+        const start = Date.now();
+        while (Date.now() - start < timeout) {
+            const res = fn();
+            if (res) return res;
+            await sleep(interval);
+        }
+        throw new Error('Timeout menunggu elemen RDM.');
+    }
+
+    async function tungguLoadingRDM() {
+        await sleep(400);
+        await waitFor(() => !document.querySelector('.blockUI.blockOverlay'), 20000, 250);
+        for (let i = 0; i < 6; i++) {
+            const okBtn = document.querySelector('.swal2-container .swal2-confirm');
+            if (okBtn && okBtn.offsetParent !== null) {
+                okBtn.click();
+                await sleep(400);
+                break;
+            }
+            await sleep(200);
+        }
+    }
+
+    function getActiveModal() {
+        return Array.from(document.querySelectorAll('.modal')).find(
+            (m) => m.classList.contains('in') || m.classList.contains('show') || getComputedStyle(m).display !== 'none'
+        );
+    }
+
+    function getMainTable() {
+        const form = document.querySelector('form[ng-submit="simpanExtra()"]');
+        return form ? form.querySelector('table') : null;
+    }
+
+    function setAngularSelect(selectEl, targetText) {
+        const target = norm(targetText);
+        const opts = Array.from(selectEl.options).filter(
+            (o) => o.value !== '' && !o.value.includes('?') && norm(o.textContent) !== '-PILIH-'
+        );
+        let found = opts.find((o) => norm(o.textContent) === target || norm(o.value).endsWith(':' + target));
+        if (!found) {
+            found = opts.find((o) => norm(o.textContent).startsWith(target + '-') || norm(o.textContent).startsWith(target + ' -'));
+        }
+        if (!found) return false;
+
+        selectEl.selectedIndex = found.index;
+        selectEl.value = found.value;
+        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+        if (window.jQuery) window.jQuery(selectEl).val(found.value).trigger('change');
+        if (window.angular) {
+            try {
+                const ngEl = window.angular.element(selectEl);
+                ngEl.triggerHandler('change');
+                const scope = ngEl.scope();
+                if (scope && !scope.$$phase) scope.$apply();
+            } catch (e) {}
+        }
+        return selectEl.value === found.value;
+    }
+
+    function filterTabelModal(modal, keyword) {
+        const table = modal.querySelector('table');
+        const input = modal.querySelector('.dataTables_filter input, input[type="search"]');
+        if (input) {
+            input.value = keyword;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            input.dispatchEvent(new Event('keyup', { bubbles: true }));
+        }
+        if (window.jQuery && table && window.jQuery.fn.DataTable && window.jQuery.fn.DataTable.isDataTable(table)) {
+            try { window.jQuery(table).DataTable().search(keyword).draw(false); } catch (e) {}
+        }
+    }
+
+    function centangBarisModal(tr) {
+        const cb = tr.querySelector('input[type="checkbox"]');
+        if (!cb) return false;
+        if (!cb.checked) cb.click();
+        if (window.angular) {
+            try {
+                const ngEl = window.angular.element(cb);
+                const ngModel = ngEl.controller('ngModel');
+                const scope = ngEl.scope();
+                if (ngModel && ngModel.$viewValue !== 1) { ngModel.$setViewValue(1); ngModel.$render(); }
+                if (scope && scope.tr) scope.tr.select = 1;
+                if (scope && !scope.$$phase) scope.$apply();
+            } catch (e) {}
+        }
+        return cb.checked === true;
+    }
+
+    async function jalankanAutoEkstra(updateStatus) {
+        if (!location.hash.includes('#!/ekstra/')) {
+            alert('Buka menu Ekstrakurikuler di RDM terlebih dahulu!');
+            return;
+        }
+        const grupKelas = {};
+        for (const s of DATA_SISWA) {
+            const k = norm(s.kelas);
+            if (!grupKelas[k]) grupKelas[k] = [];
+            grupKelas[k].push(s);
+        }
+        const kelasKeys = Object.keys(grupKelas);
+        for (let i = 0; i < kelasKeys.length; i++) {
+            const namaKelas = kelasKeys[i];
+            const list = grupKelas[namaKelas];
+            const romawi = ekstrakRomawi(namaKelas);
+            updateStatus(\`[\${i + 1}/\${kelasKeys.length}] Memproses \${namaKelas}...\`);
+
+            const selTingkat = document.querySelector('select[ng-model="selectData.tingkat_id"]');
+            setAngularSelect(selTingkat, romawi);
+            await sleep(500);
+
+            const selKelas = document.querySelector('select[ng-model="selectData.kelas_id"]');
+            await waitFor(() => Array.from(selKelas.options).some((o) => norm(o.textContent) === namaKelas));
+            setAngularSelect(selKelas, namaKelas);
+            await tungguLoadingRDM();
+
+            const mainTbl = getMainTable();
+            const existingRows = mainTbl ? Array.from(mainTbl.querySelectorAll('tbody tr')).map((r) => norm(r.textContent)) : [];
+            const perluTambah = list.filter((s) => !existingRows.some((txt) => txt.includes(norm(s.nama))));
+
+            if (perluTambah.length > 0) {
+                const btnTambah = await waitFor(() => document.querySelector('button[ng-click="tambahsiswapilihan()"]'));
+                btnTambah.click();
+                const modal = await waitFor(() => {
+                    const m = getActiveModal();
+                    if (!m) return null;
+                    const rows = m.querySelectorAll('tbody tr');
+                    return rows.length > 0 && !rows[0].querySelector('.dataTables_empty') ? m : null;
+                });
+                await sleep(400);
+
+                let checked = 0;
+                for (const s of perluTambah) {
+                    filterTabelModal(modal, s.nama);
+                    await sleep(300);
+                    const tr = Array.from(modal.querySelectorAll('tbody tr')).find(
+                        (r) => !r.querySelector('.dataTables_empty') && norm(r.textContent).includes(norm(s.nama))
+                    );
+                    if (tr && centangBarisModal(tr)) checked++;
+                    await sleep(200);
+                }
+                filterTabelModal(modal, '');
+                await sleep(300);
+
+                if (checked > 0) {
+                    const btnSave = modal.querySelector('button[type="submit"]');
+                    btnSave.click();
+                    await waitFor(() => !getActiveModal());
+                    await tungguLoadingRDM();
+                    await sleep(700);
+                }
+            }
+
+            const tblReady = await waitFor(() => {
+                const t = getMainTable();
+                if (!t) return null;
+                const rows = Array.from(t.querySelectorAll('tbody tr'));
+                return list.some((s) => rows.some((r) => norm(r.textContent).includes(norm(s.nama)))) ? t : null;
+            });
+
+            const rows = Array.from(tblReady.querySelectorAll('tbody tr'));
+            let graded = 0;
+            for (const s of list) {
+                const tr = rows.find((r) => norm(r.textContent).includes(norm(s.nama)));
+                if (!tr) continue;
+                const sel = tr.querySelector('select');
+                if (sel && setAngularSelect(sel, s.nilai)) graded++;
+            }
+
+            if (graded > 0) {
+                const form = document.querySelector('form[ng-submit="simpanExtra()"]');
+                const btnSimpan = form?.querySelector('.card-footer button[type="submit"]') ||
+                    Array.from(form?.querySelectorAll('button[type="submit"]') || []).pop();
+                if (btnSimpan) {
+                    btnSimpan.scrollIntoView({ block: 'center' });
+                    await sleep(350);
+                    btnSimpan.click();
+                    await tungguLoadingRDM();
+                }
+            }
+        }
+        updateStatus('Selesai! Semua kelas berhasil disimpan.');
+    }
+
+    function initUI() {
+        if (document.getElementById('rdm-ekstra-panel')) return;
+        const box = document.createElement('div');
+        box.id = 'rdm-ekstra-panel';
+        Object.assign(box.style, {
+            position: 'fixed', bottom: '95px', right: '20px', zIndex: '99999',
+            background: '#1e293b', color: '#fff', padding: '10px 14px', borderRadius: '8px',
+            boxShadow: '0 4px 12px rgba(0,0,0,0.3)', fontFamily: 'sans-serif', fontSize: '12px'
+        });
+        const btn = document.createElement('button');
+        btn.textContent = \`▶ Jalankan Ekstra (\${DATA_SISWA.length} Siswa)\`;
+        Object.assign(btn.style, {
+            background: '#0f766e', color: '#fff', border: 'none', borderRadius: '5px',
+            padding: '7px 12px', cursor: 'pointer', fontWeight: 'bold', width: '100%'
+        });
+        const st = document.createElement('div');
+        st.textContent = 'Siap dijalankan';
+        st.style.marginTop = '6px';
+        st.style.color = '#cbd5e1';
+
+        btn.onclick = async () => {
+            btn.disabled = true;
+            try { await jalankanAutoEkstra((m) => st.textContent = m); }
+            catch (e) { st.textContent = 'Error: ' + e.message; }
+            finally { btn.disabled = false; }
+        };
+        box.append(btn, st);
+        document.body.appendChild(box);
+    }
+
+    setTimeout(initUI, 1500);
+})();`;
+    }
+
+    function renderAll() {
+      // Update Stats
+      const kelasSet = new Set(siswaList.map((s) => s.kelas));
+      document.getElementById('statTotal').textContent = siswaList.length;
+      document.getElementById('statKelas').textContent = kelasSet.size;
+      document.getElementById('statA').textContent = siswaList.filter((s) => s.nilai === 'A').length;
+      document.getElementById('statB').textContent = siswaList.filter((s) => s.nilai === 'B').length;
+      document.getElementById('statC').textContent = siswaList.filter((s) => s.nilai === 'C').length;
+      document.getElementById('statD').textContent = siswaList.filter((s) => s.nilai === 'D').length;
+
+      // Update Filter Dropdown
+      const filterEl = document.getElementById('filterKelas');
+      const prevFilter = filterEl.value;
+      const sortedKelas = Array.from(kelasSet).sort();
+      filterEl.innerHTML = '<option value="ALL">Semua Kelas (' + sortedKelas.length + ')</option>' +
+        sortedKelas.map((k) => `<option value="${k}">${k}</option>`).join('');
+      if (sortedKelas.includes(prevFilter)) filterEl.value = prevFilter;
+
+      // Filter Rows
+      const activeKelas = filterEl.value;
+      const keyword = norm(document.getElementById('searchSiswa').value);
+
+      const filtered = siswaList
+        .map((item, originalIndex) => ({ ...item, originalIndex }))
+        .filter((item) => {
+          const matchKls = activeKelas === 'ALL' || item.kelas === activeKelas;
+          const matchTxt = !keyword || norm(item.nama).includes(keyword) || item.kelas.includes(keyword);
+          return matchKls && matchTxt;
+        });
+
+      const tbody = document.getElementById('tableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-10 text-center text-slate-400 text-xs">Tidak ada data siswa yang ditampilkan.</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered.map((s, idx) => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-4 text-center text-slate-500 text-xs">${idx + 1}</td>
+            <td class="py-2.5 px-4 font-medium text-slate-800">${s.nama}</td>
+            <td class="py-2.5 px-4 text-center">
+              <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">${s.kelas}</span>
+            </td>
+            <td class="py-2.5 px-4 text-center">
+              <select data-idx="${s.originalIndex}" class="row-nilai-select px-2.5 py-1 text-xs font-semibold rounded-md border border-slate-300 bg-white">
+                <option value="A" ${s.nilai === 'A' ? 'selected' : ''}>A-Baik Sekali</option>
+                <option value="B" ${s.nilai === 'B' ? 'selected' : ''}>B-Baik</option>
+                <option value="C" ${s.nilai === 'C' ? 'selected' : ''}>C-Cukup Baik</option>
+                <option value="D" ${s.nilai === 'D' ? 'selected' : ''}>D-Kurang Baik</option>
+              </select>
+            </td>
+            <td class="py-2.5 px-4 text-center">
+              <button data-idx="${s.originalIndex}" type="button"
+                class="row-del-btn text-xs font-semibold text-rose-600 hover:text-rose-800 cursor-pointer">
+                Hapus
+              </button>
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      // Bind inline edits
+      document.querySelectorAll('.row-nilai-select').forEach((sel) => {
+        sel.addEventListener('change', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          siswaList[idx].nilai = e.target.value;
+          saveState();
+          renderAll();
+        });
+      });
+
+      document.querySelectorAll('.row-del-btn').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          const idx = Number(e.target.dataset.idx);
+          siswaList.splice(idx, 1);
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Update Output Textarea
+      document.getElementById('outputLabel').textContent = 'Preview Payload JSON (mode: "ekstra")';
+      document.getElementById('outputArea').value = buildPayloadJson();
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+    const dropZone = document.getElementById('dropZone');
+    const excelInput = document.getElementById('excelInput');
+
+    dropZone.addEventListener('click', () => excelInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-active'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-active'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-active');
+      const file = e.dataTransfer.files?.[0];
+      if (file) handleFileUpload(file);
+    });
+
+    excelInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFileUpload(file);
+      excelInput.value = '';
+    });
+
+    function handleFileUpload(file) {
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const { parsed, skipped } = parseExcelBuffer(evt.target.result);
+          siswaList = parsed;
+          saveState();
+          renderAll();
+
+          const badge = document.getElementById('fileBadge');
+          badge.textContent = file.name;
+          badge.classList.remove('hidden');
+
+          if (skipped.length > 0) {
+            showAlert(`Berhasil memuat ${parsed.length} siswa (${skipped.length} baris belum lengkap dilewati).`, 'warning');
+          } else {
+            showAlert(`Berhasil memuat ${parsed.length} siswa dari "${file.name}".`, 'success');
+          }
+        } catch (err) {
+          showAlert(`Gagal membaca Excel: ${err.message}`, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    document.getElementById('manualForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      try {
+        const nama = norm(document.getElementById('inNama').value);
+        const kelas = normalisasiKelas(document.getElementById('inKelas').value);
+        const nilai = document.getElementById('inNilai').value;
+        ekstrakRomawi(kelas);
+
+        siswaList.push({ nama, kelas, nilai });
+        saveState();
+        renderAll();
+
+        document.getElementById('inNama').value = '';
+        showAlert(`Siswa "${nama}" (${kelas}) ditambahkan.`, 'success');
+      } catch (err) {
+        showAlert(err.message, 'error');
+      }
+    });
+
+    document.getElementById('filterKelas').addEventListener('change', renderAll);
+    document.getElementById('searchSiswa').addEventListener('input', renderAll);
+
+    document.getElementById('btnClearAll').addEventListener('click', () => {
+      if (siswaList.length === 0) return;
+      siswaList = [];
+      saveState();
+      renderAll();
+      document.getElementById('fileBadge').classList.add('hidden');
+      showAlert('Semua data siswa telah dikosongkan.', 'warning');
+    });
+
+    document.getElementById('btnDownloadTemplate').addEventListener('click', downloadTemplateExcel);
+
+    function flashToast() {
+      const toast = document.getElementById('copyToast');
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2500);
+    }
+
+    document.getElementById('btnCopyJson').addEventListener('click', async () => {
+      const payload = buildPayloadJson();
+      document.getElementById('outputLabel').textContent = 'Preview Payload JSON (mode: "ekstra")';
+      document.getElementById('outputArea').value = payload;
+      await navigator.clipboard.writeText(payload);
+      flashToast();
+    });
+
+    document.getElementById('btnCopyUserScript').addEventListener('click', async () => {
+      if (siswaList.length === 0) {
+        showAlert('Upload atau tambahkan minimal 1 siswa terlebih dahulu.', 'error');
+        return;
+      }
+      const script = buildTampermonkeyScript();
+      document.getElementById('outputLabel').textContent = 'Generated Tampermonkey UserScript (.user.js)';
+      document.getElementById('outputArea').value = script;
+      await navigator.clipboard.writeText(script);
+      flashToast();
+    });
+
+    document.getElementById('btnDownloadUserScript').addEventListener('click', () => {
+      if (siswaList.length === 0) {
+        showAlert('Upload atau tambahkan minimal 1 siswa terlebih dahulu.', 'error');
+        return;
+      }
+      const script = buildTampermonkeyScript();
+      const blob = new Blob([script], { type: 'text/javascript;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'RDM_Auto_Ekstrakurikuler.user.js';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Init
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>

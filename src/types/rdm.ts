@@ -1,4 +1,12 @@
-export type TabId = 'script' | 'excel' | 'bobot' | 'guide';
+export type TabId = 'script' | 'excel' | 'ekstra' | 'bobot' | 'guide';
+
+export type EkstraPredikat = 'A' | 'B' | 'C' | 'D';
+
+export interface EkstraSiswaRow {
+  nama: string;
+  kelas: string;
+  nilai: EkstraPredikat;
+}
 
 export interface TplmRow {
   Dropdown_Ke: number | string;
